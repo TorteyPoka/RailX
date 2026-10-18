@@ -1,0 +1,84 @@
+import { Schema, model } from 'mongoose';
+
+export const ROLES = ['passenger', 'driver', 'admin'] as const;
+export const VERIFICATION = ['VERIFIED', 'PENDING', 'REJECTED'] as const;
+export const TICKET_STATUS = ['ACTIVE', 'LISTED', 'TRANSFERRED', 'USED', 'CANCELLED', 'EXPIRED'] as const;
+export const LISTING_STATUS = ['ACTIVE', 'PROCESSING', 'SOLD', 'CANCELLED'] as const;
+export type Role = (typeof ROLES)[number];
+export type VerificationStatus = (typeof VERIFICATION)[number];
+
+const userSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ROLES, default: 'passenger' },
+    verificationStatus: { type: String, enum: VERIFICATION, default: 'PENDING' },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+
+const stationSchema = new Schema(
+  { name: { type: String, required: true }, lat: Number, lng: Number },
+  { _id: false },
+);
+
+const trainSchema = new Schema({
+  name: { type: String, required: true },
+  number: { type: String, required: true, unique: true },
+  stations: [stationSchema],
+  assignedDriver: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+  location: {
+    lat: Number,
+    lng: Number,
+    speed: Number,
+    recordedAt: Date,
+    receivedAt: Date,
+  },
+});
+
+const historySchema = new Schema(
+  {
+    event: { type: String, required: true },
+    from: { type: Schema.Types.ObjectId, ref: 'User' },
+    to: { type: Schema.Types.ObjectId, ref: 'User' },
+    at: { type: Date, default: Date.now },
+    note: String,
+  },
+  { _id: false },
+);
+
+const ticketSchema = new Schema({
+  ticketCode: { type: String, required: true, unique: true },
+  owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  train: { type: Schema.Types.ObjectId, ref: 'Train', required: true },
+  from: { type: String, required: true },
+  to: { type: String, required: true },
+  departureTime: { type: Date, required: true },
+  seat: { type: String, required: true },
+  seatClass: { type: String, required: true },
+  originalPrice: { type: Number, required: true, min: 0 },
+  journeyCancelled: { type: Boolean, default: false },
+  status: { type: String, enum: TICKET_STATUS, default: 'ACTIVE', index: true },
+  previousTicket: { type: Schema.Types.ObjectId, ref: 'Ticket' },
+  history: [historySchema],
+});
+
+const listingSchema = new Schema(
+  {
+    ticket: { type: Schema.Types.ObjectId, ref: 'Ticket', required: true },
+    seller: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    buyer: { type: Schema.Types.ObjectId, ref: 'User' },
+    askingPrice: { type: Number, required: true, min: 1 },
+    status: { type: String, enum: LISTING_STATUS, default: 'ACTIVE' },
+    payment: { reference: String, status: String },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+listingSchema.index({ ticket: 1 }, { unique: true, partialFilterExpression: { status: 'ACTIVE' } });
+listingSchema.index({ status: 1, createdAt: -1 });
+
+export const User = model('User', userSchema);
+export const Train = model('Train', trainSchema);
+export const Ticket = model('Ticket', ticketSchema);
+export const ResaleListing = model('ResaleListing', listingSchema);

@@ -1,0 +1,36 @@
+# RailX API
+
+All endpoints are under `/api`. Auth: `Authorization: Bearer <jwt>`. Errors: `{ "error": { "message": "...", "details"?: [...] } }`.
+
+## Auth
+| Method | Path | Notes |
+|---|---|---|
+| POST | /auth/register | `{name,email,password(>=8)}` → creates **passenger** (PENDING verification) |
+| POST | /auth/login | `{email,password}` → `{token,user}` |
+| GET | /auth/me | current user |
+
+## Trains / tracking
+| Method | Path | Notes |
+|---|---|---|
+| GET | /trains | any role (drivers see only assigned trains) |
+| GET | /trains/:id/location | **Valid, active ticket holder for this train only**. Returns `{train:{...,location:{state: LIVE\|STALE\|UNAVAILABLE, lat,lng,speed,updatedAt,ageSeconds,staleAfterSeconds,nearestStation}}}` |
+| POST | /trains/:id/location | **assigned driver only**. `{lat,lng,speed?,timestamp?}`; 403 if not assigned; 400 invalid coords. Broadcasts `train:location` |
+
+Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` with a train id, listen for `train:location` `{trainId, location}`. Clients cannot publish locations.
+
+## Resale
+| Method | Path | Notes |
+|---|---|---|
+| GET | /resale?page&limit&arrivalStation&arriveBy | active listings. Public cards do not expose train coordinates. Cards include `arrivalEstimate` with `etaAt`, `scheduledAt`, `delayMinutes`, and `source`. Matching terminal services use the 2026 timetable; intermediate stations use live speed-based ETA. When both filter values are supplied, only listings with an ETA at or before `arriveBy` are returned; unavailable ETAs are excluded. |
+| GET | /resale/:id | one listing |
+| POST | /resale | passenger, VERIFIED, `{ticketId,askingPrice}` → 201 / 409 duplicate / 422 ineligible |
+| DELETE | /resale/:id | seller withdraws an ACTIVE listing (204) |
+| POST | /resale/:id/purchase | passenger, VERIFIED buyer & seller. 201 new ticket; 200 on idempotent replay; 409 if taken; 402 payment failed |
+| GET | /tickets/mine | own tickets with status, `listingId`, `eligibility` |
+
+## Admin (role `admin`)
+| Method | Path | Notes |
+|---|---|---|
+| PATCH | /admin/users/:id/verification | `{status: VERIFIED\|PENDING\|REJECTED}` (mock verification) |
+| PATCH | /admin/trains/:id/driver | `{driverId}` |
+| POST | /admin/tickets | `{ownerId,trainId,from,to,departureTime(ISO),seat,seatClass,originalPrice,journeyCancelled?}` |

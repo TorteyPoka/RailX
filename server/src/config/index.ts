@@ -1,0 +1,33 @@
+import 'dotenv/config';
+import dns from 'node:dns';
+
+const dnsServers = (process.env.MONGODB_DNS_SERVERS ?? '1.1.1.1,8.8.8.8')
+  .split(',')
+  .map((server) => server.trim())
+  .filter(Boolean);
+
+if (dnsServers.length > 0) {
+  dns.setServers(dnsServers);
+}
+
+const num = (v: string | undefined, d: number) => (v === undefined || v === '' ? d : Number(v));
+
+export const config = {
+  env: process.env.NODE_ENV ?? 'development',
+  port: num(process.env.PORT, 5000),
+  mongoUri: process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/railx',
+  jwtSecret: process.env.JWT_SECRET ?? 'dev-only-insecure-secret',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
+  clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  staleAfterSeconds: num(process.env.STALE_AFTER_SECONDS, 60),
+  nearStationKm: 2,
+  resale: {
+    minHoursBeforeDeparture: num(process.env.RESALE_MIN_HOURS_BEFORE_DEPARTURE, 2),
+    maxPriceRatio: num(process.env.RESALE_MAX_PRICE_RATIO, 1),
+    allowCancelledJourney: process.env.RESALE_ALLOW_CANCELLED_JOURNEY === 'true',
+  },
+};
+
+if (config.env === 'production' && config.jwtSecret === 'dev-only-insecure-secret') {
+  throw new Error('JWT_SECRET must be set in production');
+}
