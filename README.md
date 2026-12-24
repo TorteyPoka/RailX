@@ -17,12 +17,12 @@ Requires Node 18+ and a MongoDB instance.
 **1. Database (placeholder → real connection)**
 `server/.env.example` contains a placeholder `MONGODB_URI`. Pick one:
 - Local Docker: `docker run -d -p 27017:27017 --name railx-mongo mongo:7` → `mongodb://127.0.0.1:27017/railx`
-- MongoDB Atlas: `mongodb+srv://cluster-yusic:@cluster-yusic.taurvqu.mongodb.net/railx?retryWrites=true&w=majority`
+- MongoDB Atlas: `mongodb+srv://<DB_USERNAME>:<DB_PASSWORD>@<CLUSTER_HOST>/railx?retryWrites=true&w=majority`
 
 **2. Server**
 ```bash
 cd server
-cp .env.example .env        # then edit MONGODB_URI and JWT_SECRET
+cp .env.example .env        # then replace every <PLACEHOLDER>
 npm install
 npm run seed                # WIPES the database, loads demo users/trains/tickets
 npm run dev                 # http://localhost:5000
@@ -35,7 +35,7 @@ npm install
 npm run dev                 # http://localhost:5173 (proxies /api and /socket.io to :5000)
 ```
 
-**Demo logins** (password `Password123!`): `seller@railx.test`, `buyer@railx.test` (both mock-VERIFIED),
+**Demo logins** (password: the `SEED_PASSWORD` you set in `server/.env`): `seller@railx.test`, `buyer@railx.test` (both mock-VERIFIED),
 `pending@railx.test` (PENDING — cannot trade), `driver@railx.test` (assigned to train 701), `admin@railx.test`.
 
 ## Try the full flow
