@@ -9,18 +9,19 @@ import { describeLocation, locationInput } from './location';
 const router = Router();
 router.use(authenticate);
 
-const summary = (t: any) => ({
+const details = (t: any) => ({
   id: String(t._id),
   name: t.name,
   number: t.number,
   stations: t.stations ?? [],
-  location: describeLocation(t),
 });
+const summary = (t: any) => ({ ...details(t), location: describeLocation(t) });
 
 router.get('/', wrap(async (req, res) => {
-  const filter = req.user!.role === 'driver' ? { assignedDriver: req.user!.id } : {};
-  const trains = await Train.find(filter).select('-assignedDriver').lean();
-  res.json({ trains: trains.map(summary) });
+  const isDriver = req.user!.role === 'driver';
+  const trains = await Train.find(isDriver ? { assignedDriver: req.user!.id } : {}).select('-assignedDriver').lean();
+  // Only a driver's own trains include a position here; ticket holders use /:id/location.
+  res.json({ trains: trains.map(isDriver ? summary : details) });
 }));
 
 router.get('/:id/location', wrap(async (req, res) => {
@@ -48,7 +49,8 @@ router.post('/:id/location', requireRole('driver'), wrap(async (req, res) => {
     throw new HttpError(exists ? 403 : 404, exists ? 'You are not assigned to this train' : 'Train not found');
   }
   const location = describeLocation(train, now);
-  broadcastLocation(String(train._id), location);
+  // The position is already saved, so a failed broadcast must not make the driver's phone retry.
+  await broadcastLocation(String(train._id), location).catch((e) => console.error('Location broadcast failed:', e));
   res.json({ location });
 }));
 

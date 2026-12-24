@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkEligibility } from '../src/modules/tickets/rules';
+import { canTrack } from '../src/modules/trains/access';
 import { describeLocation, estimateArrival, haversineKm } from '../src/modules/trains/location';
 
 const rules = { minHoursBeforeDeparture: 2, maxPriceRatio: 1, allowCancelledJourney: false };
@@ -26,6 +27,16 @@ describe('checkEligibility', () => {
     const late = ticket({ departureTime: new Date('2026-01-01T01:00:00Z') });
     expect(checkEligibility(late, 'u1', 900, now, rules).ok).toBe(false);
   });
+});
+
+describe('canTrack', () => {
+  const departed = (hoursAgo: number) => ticket({ departureTime: new Date(now.getTime() - hoursAgo * 3_600_000) });
+  it('allows tracking before departure', () => expect(canTrack(ticket(), now)).toBe(true));
+  it('keeps tracking on during the journey', () => expect(canTrack(departed(12), now)).toBe(true));
+  it('stops once the journey is over', () => expect(canTrack(departed(18), now)).toBe(false));
+  it.each(['LISTED', 'TRANSFERRED', 'USED', 'CANCELLED', 'EXPIRED'])('rejects %s tickets', (status) =>
+    expect(canTrack(ticket({ status }), now)).toBe(false));
+  it('rejects cancelled journeys', () => expect(canTrack(ticket({ journeyCancelled: true }), now)).toBe(false));
 });
 
 describe('describeLocation', () => {

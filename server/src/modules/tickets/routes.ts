@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { authenticate, requireRole, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { ResaleListing, Ticket, User } from '../../models';
+import { canTrack } from '../trains/access';
 import { estimateArrival } from '../trains/location';
 import { mockIdentityVerifier, simulatedPayment } from './adapters';
 import { checkEligibility, newTicketCode } from './rules';
@@ -64,6 +65,7 @@ ticketsRouter.get('/mine', wrap(async (req, res) => {
     tickets: tickets.map((t) => ({
       ...ownTicket(t),
       listingId: listingByTicket.get(String(t._id)) ?? null,
+      canTrack: canTrack(t as any),
       eligibility: checkEligibility(t as any, me),
     })),
   });

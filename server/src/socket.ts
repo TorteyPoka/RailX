@@ -3,7 +3,7 @@ import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import { config } from './config';
-import { hasValidTicket } from './modules/trains/access';
+import { hasValidTicket, validTicketOwners } from './modules/trains/access';
 
 let io: Server | null = null;
 
@@ -33,6 +33,20 @@ export function initSocket(http: HttpServer): Server {
   return io;
 }
 
-export function broadcastLocation(trainId: string, payload: unknown): void {
-  io?.to(`train:${trainId}`).emit('train:location', { trainId, location: payload });
+/** Tickets can be sold or run out while a passenger is watching, so access is checked again on every update. */
+export async function broadcastLocation(trainId: string, payload: unknown): Promise<void> {
+  const room = `train:${trainId}`;
+  const watching = io?.sockets.adapter.rooms.get(room);
+  if (!io || !watching?.size) return;
+  const owners = await validTicketOwners(trainId);
+  for (const id of [...watching]) {
+    const socket = io.sockets.sockets.get(id);
+    if (!socket) continue;
+    if (owners.has(String(socket.data.userId))) {
+      socket.emit('train:location', { trainId, location: payload });
+    } else {
+      socket.leave(room);
+      socket.emit('train:access-denied', { trainId });
+    }
+  }
 }

@@ -16,6 +16,6 @@ export interface ListingCard {
 export interface MyTicket {
   id: string; ticketCode: string; status: string; from: string; to: string; departureTime: string;
   seat: string; seatClass: string; originalPrice: number; train: { id: string; name?: string; number?: string };
-  listingId: string | null; eligibility: { ok: true } | { ok: false; reason: string };
+  listingId: string | null; canTrack: boolean; eligibility: { ok: true } | { ok: false; reason: string };
 }
 export interface StampedLocation extends LocationInfo { clientReceivedAt: number }

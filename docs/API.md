@@ -12,11 +12,11 @@ All endpoints are under `/api`. Auth: `Authorization: Bearer <jwt>`. Errors: `{ 
 ## Trains / tracking
 | Method | Path | Notes |
 |---|---|---|
-| GET | /trains | any role (drivers see only assigned trains) |
-| GET | /trains/:id/location | **Valid, active ticket holder for this train only**. Returns `{train:{...,location:{state: LIVE\|STALE\|UNAVAILABLE, lat,lng,speed,updatedAt,ageSeconds,staleAfterSeconds,nearestStation}}}` |
+| GET | /trains | any role. Names, numbers and stations only; drivers see only their assigned trains, with `location` |
+| GET | /trains/:id/location | **Valid, active ticket holder for this train only**, until 18 hours after departure. Returns `{train:{...,location:{state: LIVE\|STALE\|UNAVAILABLE, lat,lng,speed,updatedAt,ageSeconds,staleAfterSeconds,nearestStation}}}` |
 | POST | /trains/:id/location | **assigned driver only**. `{lat,lng,speed?,timestamp?}`; 403 if not assigned; 400 invalid coords. Broadcasts `train:location` |
 
-Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` with a train id, listen for `train:location` `{trainId, location}`. Clients cannot publish locations.
+Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` with a train id, listen for `train:location` `{trainId, location}`. Clients cannot publish locations. Tickets are checked on joining and again on every update; `train:access-denied` `{trainId}` means the user has no valid ticket and will get no more updates.
 
 ## Resale
 | Method | Path | Notes |
@@ -26,7 +26,7 @@ Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` wit
 | POST | /resale | passenger, VERIFIED, `{ticketId,askingPrice}` → 201 / 409 duplicate / 422 ineligible |
 | DELETE | /resale/:id | seller withdraws an ACTIVE listing (204) |
 | POST | /resale/:id/purchase | passenger, VERIFIED buyer & seller. 201 new ticket; 200 on idempotent replay; 409 if taken; 402 payment failed |
-| GET | /tickets/mine | own tickets with status, `listingId`, `eligibility` |
+| GET | /tickets/mine | own tickets with status, `listingId`, `canTrack`, `eligibility` |
 
 ## Admin (role `admin`)
 | Method | Path | Notes |
