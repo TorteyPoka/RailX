@@ -21,6 +21,8 @@ export const config = {
   clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
   staleAfterSeconds: num(process.env.STALE_AFTER_SECONDS, 60),
   nearStationKm: 2,
+  // Longest intercity run in the 2026 timetable is about 12h; the rest allows for delays.
+  trackingHoursAfterDeparture: 18,
   resale: {
     minHoursBeforeDeparture: num(process.env.RESALE_MIN_HOURS_BEFORE_DEPARTURE, 2),
     maxPriceRatio: num(process.env.RESALE_MAX_PRICE_RATIO, 1),

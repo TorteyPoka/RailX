@@ -40,8 +40,9 @@ npm run dev                 # http://localhost:5173 (proxies /api and /socket.io
 
 ## Try the full flow
 1. Log in as **driver** → Start tracking (allow location). Use a browser's DevTools → Sensors to fake a position near a station if you're not on a train.
-2. In another browser/profile log in as **buyer** → Marketplace → the card shows live/stale/unavailable status → open it → map updates live.
-3. Buy the listing (simulated payment). Then log in as **seller**: the old ticket shows *Transferred — no longer valid*; the buyer's *My tickets* shows a new ACTIVE ticket.
+2. In another browser/profile log in as **buyer** → Marketplace → open the Suborno Express listing → buy it (simulated payment).
+3. In **My tickets**, press **Track train** on the new ticket → the map updates live. It works until 18 hours after departure.
+4. Log in as **seller**: the old ticket shows *Transferred — no longer valid*; the buyer's *My tickets* shows a new ACTIVE ticket.
 
 Phone testing: browsers only allow geolocation on **HTTPS or localhost**. Use a tunnel (e.g. `cloudflared`/`ngrok`) or local HTTPS for a real phone.
 

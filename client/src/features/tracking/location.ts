@@ -36,10 +36,15 @@ export function useTrainLocation(trainId: string | undefined) {
         .catch((e: Error) => !cancelled && setError(e.message));
 
     const onLoc = (m: { trainId: string; location: LocationInfo }) => m.trainId === trainId && setLocation(stamp(m.location));
+    const onDenied = (m: { trainId: string }) => {
+      if (m.trainId !== trainId) return;
+      setLocation(null); setError('A valid ticket for this train is required');
+    };
     const join = () => { socket.emit('train:join', trainId); setConnected(true); load(); };
     const onDisc = () => setConnected(false);
 
     socket.on('train:location', onLoc);
+    socket.on('train:access-denied', onDenied);
     socket.on('connect', join);
     socket.on('disconnect', onDisc);
     if (socket.connected) join(); else load();
@@ -47,6 +52,7 @@ export function useTrainLocation(trainId: string | undefined) {
       cancelled = true;
       socket.emit('train:leave', trainId);
       socket.off('train:location', onLoc);
+      socket.off('train:access-denied', onDenied);
       socket.off('connect', join);
       socket.off('disconnect', onDisc);
     };
