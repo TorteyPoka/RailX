@@ -29,7 +29,7 @@ export default function Login() {
       <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
         {mode === 'login' ? 'New here? Register' : 'Have an account? Sign in'}
       </button>
-      <p className="muted small">Dev seed logins: seller@railx.test, buyer@railx.test, driver@railx.test, pending@railx.test — password <code>Password123!</code>. New accounts start with <b>PENDING</b> (mock) verification; an admin must verify them before they can trade.</p>
+      <p className="muted small">Dev seed logins: seller@railx.test, buyer@railx.test, driver@railx.test, pending@railx.test — password: the <code>SEED_PASSWORD</code> set on the server. New accounts start with <b>PENDING</b> (mock) verification; an admin must verify them before they can trade.</p>
     </form>
   );
 }

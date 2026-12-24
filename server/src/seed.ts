@@ -4,13 +4,14 @@ import { config } from './config';
 import { ResaleListing, Ticket, Train, User } from './models';
 import { newTicketCode } from './modules/tickets/rules';
 
-const PASSWORD = 'Password123!';
-
 async function main() {
+  const password = config.seedPassword;
+  if (!password || password.length < 8) throw new Error('Set SEED_PASSWORD (at least 8 characters) in server/.env');
+
   await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
   await Promise.all([ResaleListing.deleteMany({}), Ticket.deleteMany({}), Train.deleteMany({}), User.deleteMany({})]);
 
-  const passwordHash = await bcrypt.hash(PASSWORD, 12);
+  const passwordHash = await bcrypt.hash(password, 12);
   const mk = (name: string, email: string, role: string, verificationStatus: string) =>
     User.create({ name, email, role, verificationStatus, passwordHash });
   const [admin, driver, seller, buyer, pending] = await Promise.all([
@@ -51,7 +52,7 @@ async function main() {
   await Ticket.updateOne({ _id: listed._id }, { status: 'LISTED' });
   await ResaleListing.create({ ticket: listed._id, seller: seller._id, askingPrice: 850 });
 
-  console.log('Seed complete. Demo logins (password for all: %s):', PASSWORD);
+  console.log('Seed complete. Demo logins (password for all: SEED_PASSWORD from server/.env):');
   console.log([admin, driver, seller, buyer, pending].map((u) => `  ${u.email} (${u.role}, ${u.verificationStatus})`).join('\n'));
   await mongoose.disconnect();
 }
