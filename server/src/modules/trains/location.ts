@@ -35,6 +35,7 @@ export interface ArrivalEstimate {
 
 interface TrainLike {
   name?: string;
+  number?: string;
   from?: string;
   location?: { lat?: number | null; lng?: number | null; speed?: number | null; receivedAt?: Date | null } | null;
   stations?: { name: string; lat?: number | null; lng?: number | null }[] | null;
@@ -99,7 +100,7 @@ export function estimateArrival(
   const distanceKm = haversineKm(loc.lat, loc.lng, station.lat, station.lng);
   const etaSeconds = Math.ceil((distanceKm / (loc.speed * 3.6)) * 3600);
   const etaAt = new Date(now.getTime() + etaSeconds * 1000);
-  const scheduledAt = train.name && from && departureTime ? scheduledArrival(train.name, from, station.name, departureTime) : null;
+  const scheduledAt = train.name && from && departureTime ? scheduledArrival({ name: train.name, number: train.number }, from, station.name, departureTime) : null;
   return {
     station: station.name,
     etaAt: etaAt.toISOString(),

@@ -21,7 +21,7 @@ Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` wit
 ## Resale
 | Method | Path | Notes |
 |---|---|---|
-| GET | /resale?page&limit&arrivalStation&arriveBy | active listings. Public cards do not expose train coordinates. Cards include `arrivalEstimate` with `etaAt`, `scheduledAt`, `delayMinutes`, and `source`. Matching terminal services use the 2026 timetable; intermediate stations use live speed-based ETA. When both filter values are supplied, only listings with an ETA at or before `arriveBy` are returned; unavailable ETAs are excluded. |
+| GET | /resale?page&limit&arrivalStation&arriveBy | active listings. Public cards do not expose train coordinates. Cards include `arrivalEstimate` with `etaAt`, `scheduledAt`, `delayMinutes`, and `source`. `scheduledAt` comes from the timetable in force on the departure date (`server/data/timetable`), for any stop it lists; other stations use live speed-based ETA only. When both filter values are supplied, only listings with an ETA at or before `arriveBy` are returned; unavailable ETAs are excluded. |
 | GET | /resale/:id | one listing |
 | POST | /resale | passenger, VERIFIED, `{ticketId,askingPrice}` → 201 / 409 duplicate / 422 ineligible |
 | DELETE | /resale/:id | seller withdraws an ACTIVE listing (204) |
