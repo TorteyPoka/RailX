@@ -52,6 +52,9 @@ cd client && npm run build      # type-checks then bundles
 ```
 Server tests cover eligibility rules, location freshness (LIVE/STALE/UNAVAILABLE), auth gating, and validation, and need no database.
 
+## Train timetable
+Schedules for both regions are CSV files in `server/data/timetable`. The [guide there](server/data/timetable/README.md) shows how to load a new one.
+
 ## How purchase safety works (no replica set required)
 Every state change is an atomic conditional `findOneAndUpdate`:
 1. Listing `ACTIVE → PROCESSING` (only one concurrent buyer gets a result; others get 409).

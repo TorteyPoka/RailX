@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "seed": "tsx src/seed.ts",
+    "timetable:check": "tsx src/check-timetable.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

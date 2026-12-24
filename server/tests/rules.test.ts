@@ -77,9 +77,9 @@ describe('estimateArrival', () => {
       'Chattogram',
       now,
       'Dhaka',
-      new Date('2026-01-01T16:30:00Z'),
+      new Date('2026-01-01T16:30:00+06:00'),
     );
-    expect(result?.scheduledAt).toBe('2026-01-01T21:25:00.000Z');
+    expect(result?.scheduledAt).toBe('2026-01-01T15:25:00.000Z');
     expect(result?.source).toBe('TIMETABLE');
   });
 });
