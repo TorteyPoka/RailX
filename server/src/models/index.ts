@@ -1,13 +1,11 @@
 import { Schema, model } from 'mongoose';
 
 export const ROLES = ['passenger', 'driver', 'admin'] as const;
-export const VERIFICATION = ['VERIFIED', 'PENDING', 'REJECTED'] as const;
 export const TICKET_STATUS = ['ACTIVE', 'LISTED', 'TRANSFERRED', 'USED', 'CANCELLED', 'EXPIRED'] as const;
 export const LISTING_STATUS = ['ACTIVE', 'PROCESSING', 'SOLD', 'CANCELLED'] as const;
 /** A ticket in one of these states keeps its seat taken. */
 export const SEAT_HOLDING_STATUS = ['ACTIVE', 'LISTED'] as const;
 export type Role = (typeof ROLES)[number];
-export type VerificationStatus = (typeof VERIFICATION)[number];
 
 const userSchema = new Schema(
   {
@@ -15,7 +13,6 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'passenger' },
-    verificationStatus: { type: String, enum: VERIFICATION, default: 'PENDING' },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
@@ -30,6 +27,8 @@ const trainSchema = new Schema({
   number: { type: String, required: true, unique: true },
   stations: [stationSchema],
   assignedDriver: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+  /** How far along its run the train last was, as reported by its Train Master. Minutes are on the timetable's clock. */
+  progress: { runDate: String, offset: Number, delay: Number },
   location: {
     lat: Number,
     lng: Number,
@@ -62,7 +61,6 @@ const ticketSchema = new Schema({
   seat: { type: String, required: true },
   seatClass: { type: String, required: true },
   originalPrice: { type: Number, required: true, min: 0 },
-  journeyCancelled: { type: Boolean, default: false },
   status: { type: String, enum: TICKET_STATUS, default: 'ACTIVE', index: true },
   previousTicket: { type: Schema.Types.ObjectId, ref: 'Ticket' },
   history: [historySchema],

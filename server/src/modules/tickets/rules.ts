@@ -1,34 +1,19 @@
 import { randomBytes } from 'crypto';
-import { config } from '../../config';
+import type { RunState } from '../trains/progress';
 
 export const newTicketCode = () => `RX-${randomBytes(5).toString('hex').toUpperCase()}`;
 
-interface TicketLike {
-  owner: unknown;
-  status: string;
-  departureTime: Date;
-  originalPrice: number;
-  journeyCancelled?: boolean | null;
+/** A ticket is expired once its train has reached the ticket's final station. */
+export function isExpired(run: RunState | null, to: string): boolean {
+  if (!run) return true;
+  const end = run.stops.find((s) => s.station === to);
+  return !end || run.finished || end.passed;
 }
-export type Eligibility = { ok: true } | { ok: false; reason: string };
 
-export function checkEligibility(
-  ticket: TicketLike,
-  userId: string,
-  askingPrice?: number,
-  now: Date = new Date(),
-  rules: typeof config.resale = config.resale,
-): Eligibility {
-  if (String(ticket.owner) !== userId) return { ok: false, reason: 'You do not own this ticket' };
-  if (ticket.status !== 'ACTIVE') return { ok: false, reason: `Ticket is ${ticket.status.toLowerCase()} and cannot be listed` };
-  if (ticket.journeyCancelled && !rules.allowCancelledJourney)
-    return { ok: false, reason: 'Tickets for cancelled journeys are not eligible for resale (refund rules apply)' };
-  const cutoff = ticket.departureTime.getTime() - rules.minHoursBeforeDeparture * 3_600_000;
-  if (now.getTime() > cutoff) return { ok: false, reason: `Resale closes ${rules.minHoursBeforeDeparture}h before departure` };
-  if (askingPrice !== undefined) {
-    const max = ticket.originalPrice * rules.maxPriceRatio;
-    if (askingPrice <= 0) return { ok: false, reason: 'Price must be positive' };
-    if (askingPrice > max) return { ok: false, reason: `Price cannot exceed ${max} (original price × ${rules.maxPriceRatio})` };
-  }
-  return { ok: true };
+/** Stations where someone could still board with this ticket: those the train has yet to leave. */
+export function boardingStops(run: RunState | null, from: string, to: string) {
+  if (!run) return [];
+  const start = run.stops.findIndex((s) => s.station === from);
+  const end = run.stops.findIndex((s) => s.station === to);
+  return start < 0 || end <= start ? [] : run.stops.slice(start, end).filter((s) => !s.passed);
 }

@@ -3,11 +3,10 @@ import { Types } from 'mongoose';
 import { z } from 'zod';
 import { authenticate, requireRole, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
-import { ResaleListing, Ticket, User } from '../../models';
-import { canTrack } from '../trains/access';
-import { estimateArrival } from '../trains/location';
-import { mockIdentityVerifier, simulatedPayment } from './adapters';
-import { checkEligibility, newTicketCode } from './rules';
+import { ResaleListing, SEAT_HOLDING_STATUS, Ticket, Train } from '../../models';
+import { runState } from '../trains/progress';
+import { bangladeshDate, findRun } from '../trains/timetable';
+import { boardingStops, isExpired, newTicketCode } from './rules';
 
 export const resaleRouter = Router();
 export const ticketsRouter = Router();
@@ -19,80 +18,109 @@ const oid = (v: string) => {
   return v;
 };
 
+const TRAIN_FIELDS = 'name number progress location';
 const populateListing = [
   { path: 'seller', select: 'name' },
-  { path: 'ticket', populate: { path: 'train', select: 'name number stations location' } },
+  { path: 'ticket', populate: { path: 'train', select: TRAIN_FIELDS } },
 ];
 
-function toCard(l: any, viewerId: string, arrivalEstimate: ReturnType<typeof estimateArrival> = null) {
+/** `ticket.train` must be populated. */
+const runOf = (t: any, now?: Date) => (t.train?.number ? runState(t.train, t.runDate ?? bangladeshDate(t.departureTime), now) : null);
+
+const ticketView = (t: any) => ({
+  id: String(t._id), ticketCode: t.ticketCode, from: t.from, to: t.to, departureTime: t.departureTime,
+  seat: t.seat, seatClass: t.seatClass, originalPrice: t.originalPrice,
+  train: { id: String(t.train._id), name: t.train.name, number: t.train.number },
+});
+
+function toCard(l: any, viewerId: string, station?: string) {
   const t = l.ticket;
+  const run = runOf(t);
+  const boarding = boardingStops(run, t.from, t.to);
+  const chosen = station ? boarding.find((s) => s.station === station) : boarding[0];
   return {
     id: String(l._id),
     askingPrice: l.askingPrice,
     status: l.status,
-    createdAt: l.createdAt,
     isMine: String(l.seller._id) === viewerId,
     sellerName: String(l.seller.name).split(' ')[0],
-    ticket: {
-      from: t.from, to: t.to, departureTime: t.departureTime,
-      seat: t.seat, seatClass: t.seatClass, originalPrice: t.originalPrice,
-    },
-    train: { id: String(t.train._id), name: t.train.name, number: t.train.number, stations: t.train.stations ?? [] },
-    location: null,
-    arrivalEstimate: arrivalEstimate ?? estimateArrival(t.train, t.to, new Date(), t.from, t.departureTime),
+    ticket: ticketView(t),
+    boardingStations: boarding.map((s) => s.station),
+    boarding: chosen ?? null,
+    delayMinutes: run?.delayMinutes ?? null,
+    source: run?.source ?? 'TIMETABLE',
   };
 }
-
-const ownTicket = (t: any) => ({
-  id: String(t._id), ticketCode: t.ticketCode, status: t.status,
-  from: t.from, to: t.to, departureTime: t.departureTime, seat: t.seat, seatClass: t.seatClass,
-  originalPrice: t.originalPrice,
-  train: t.train && t.train.name ? { id: String(t.train._id), name: t.train.name, number: t.train.number } : { id: String(t.train) },
-});
-
-const requireVerified = (status: string, who: string) => {
-  if (status !== 'VERIFIED') throw new HttpError(403, `${who} identity is ${status.toLowerCase()} (mock verification) — must be VERIFIED`);
-};
 
 ticketsRouter.get('/mine', wrap(async (req, res) => {
   const me = req.user!.id;
   const [tickets, listings] = await Promise.all([
-    Ticket.find({ owner: me }).sort({ departureTime: 1 }).populate('train', 'name number').lean(),
+    Ticket.find({ owner: me }).sort({ departureTime: -1 }).populate('train', TRAIN_FIELDS).lean(),
     ResaleListing.find({ seller: me, status: 'ACTIVE' }).select('ticket').lean(),
   ]);
   const listingByTicket = new Map(listings.map((l) => [String(l.ticket), String(l._id)]));
   res.json({
-    tickets: tickets.map((t) => ({
-      ...ownTicket(t),
-      listingId: listingByTicket.get(String(t._id)) ?? null,
-      canTrack: canTrack(t as any),
-      eligibility: checkEligibility(t as any, me),
-    })),
+    tickets: tickets.map((t: any) => {
+      const run = runOf(t);
+      const held = (SEAT_HOLDING_STATUS as readonly string[]).includes(t.status);
+      const expired = held && isExpired(run, t.to);
+      return {
+        ...ticketView(t),
+        status: expired ? 'EXPIRED' : t.status,
+        listingId: listingByTicket.get(String(t._id)) ?? null,
+        canResell: !expired && t.status === 'ACTIVE' && boardingStops(run, t.from, t.to).length > 0,
+        delayMinutes: run?.delayMinutes ?? null,
+        source: run?.source ?? 'TIMETABLE',
+        boarding: run?.stops.find((s) => s.station === t.from) ?? null,
+        arrival: run?.stops.find((s) => s.station === t.to) ?? null,
+      };
+    }),
   });
 }));
 
+/** A passenger records a ticket they already hold. It is not checked with the railway. */
+ticketsRouter.post('/', requireRole('passenger'), wrap(async (req, res) => {
+  const b = z.object({
+    trainId: z.string(),
+    from: z.string().min(1),
+    to: z.string().min(1),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date such as 2027-01-15'),
+    seatClass: z.string().trim().min(1).max(20),
+    seat: z.string().trim().toUpperCase().min(1).max(20),
+    price: z.number().positive().max(100_000),
+  }).parse(req.body);
+  const train = await Train.findById(oid(b.trainId)).select(TRAIN_FIELDS).lean();
+  if (!train) throw new HttpError(404, 'Train not found');
+  const run = findRun(train.number, b.from, b.to, b.date);
+  if (!run) throw new HttpError(422, 'This train does not run between these stations on that date');
+  if (isExpired(runState(train as any, run.runDate), b.to)) throw new HttpError(422, 'This journey is already over');
+
+  const seat = { train: train._id, runDate: run.runDate, seat: b.seat };
+  const taken = 'That seat on this train is already registered';
+  if (await Ticket.exists({ ...seat, status: { $in: SEAT_HOLDING_STATUS } })) throw new HttpError(409, taken);
+  try {
+    const ticket = await Ticket.create({
+      ...seat, ticketCode: newTicketCode(), owner: req.user!.id, from: b.from, to: b.to,
+      departureTime: run.departureTime, seatClass: b.seatClass, originalPrice: b.price,
+      history: [{ event: 'ADDED', to: req.user!.id }],
+    });
+    res.status(201).json({ ticket: { id: String(ticket._id) } });
+  } catch (e) {
+    if ((e as { code?: number }).code === 11000) throw new HttpError(409, taken);
+    throw e;
+  }
+}));
+
+/** Only tickets someone can still board with are listed, optionally at one station. */
 resaleRouter.get('/', wrap(async (req, res) => {
-  const { page, limit, arrivalStation, arriveBy } = z.object({
+  const { page, limit, station } = z.object({
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(10),
-    arrivalStation: z.string().trim().min(1).optional(),
-    arriveBy: z.coerce.date().optional(),
+    station: z.string().trim().min(1).optional(),
   }).parse(req.query);
-  if (Boolean(arrivalStation) !== Boolean(arriveBy)) throw new HttpError(400, 'arrivalStation and arriveBy must be provided together');
-  // Tickets for trains that have left can no longer be bought.
-  const upcoming = await Ticket.distinct('_id', { status: 'LISTED', departureTime: { $gt: new Date() } });
-  const filter = { status: 'ACTIVE', ticket: { $in: upcoming } };
-  const allItems: any[] | null = arrivalStation
-    ? await ResaleListing.find(filter).sort({ createdAt: -1 }).populate(populateListing).lean() as any[]
-    : null;
-  const matchingItems = allItems?.filter((listing) => {
-    const estimate = estimateArrival(listing.ticket.train, arrivalStation!, new Date(), listing.ticket.from, listing.ticket.departureTime);
-    return estimate !== null && estimate.etaAt <= arriveBy!.toISOString();
-  }) ?? null;
-  const total = matchingItems ? matchingItems.length : await ResaleListing.countDocuments(filter);
-  const items = (matchingItems ?? await ResaleListing.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate(populateListing).lean());
-  const pageItems = matchingItems ? matchingItems.slice((page - 1) * limit, page * limit) : items;
-  res.json({ listings: pageItems.map((l) => toCard(l, req.user!.id, arrivalStation ? estimateArrival(l.ticket.train, arrivalStation, new Date(), l.ticket.from, l.ticket.departureTime) : null)), page, limit, total });
+  const listings = await ResaleListing.find({ status: 'ACTIVE' }).sort({ createdAt: -1 }).populate(populateListing).lean();
+  const cards = listings.filter((l: any) => l.ticket && l.seller).map((l) => toCard(l, req.user!.id, station)).filter((c) => c.boarding);
+  res.json({ listings: cards.slice((page - 1) * limit, page * limit), page, limit, total: cards.length });
 }));
 
 resaleRouter.get('/:id', wrap(async (req, res) => {
@@ -104,12 +132,11 @@ resaleRouter.get('/:id', wrap(async (req, res) => {
 resaleRouter.post('/', requireRole('passenger'), wrap(async (req, res) => {
   const body = z.object({ ticketId: z.string(), askingPrice: z.number().positive() }).parse(req.body);
   const me = req.user!.id;
-  requireVerified(await mockIdentityVerifier.getStatus(req.user!), 'Seller');
-
-  const ticket = await Ticket.findById(oid(body.ticketId)).lean();
+  const ticket: any = await Ticket.findOne({ _id: oid(body.ticketId), owner: me }).populate('train', TRAIN_FIELDS).lean();
   if (!ticket) throw new HttpError(404, 'Ticket not found');
-  const elig = checkEligibility(ticket as any, me, body.askingPrice);
-  if (!elig.ok) throw new HttpError(422, elig.reason);
+  if (ticket.status !== 'ACTIVE') throw new HttpError(409, 'Ticket is already listed or no longer yours to sell');
+  if (!boardingStops(runOf(ticket), ticket.from, ticket.to).length) throw new HttpError(422, 'The train has passed every station where this ticket could be used');
+  if (body.askingPrice > ticket.originalPrice) throw new HttpError(422, `Price cannot be more than the ${ticket.originalPrice} you paid`);
 
   const locked = await Ticket.findOneAndUpdate(
     { _id: ticket._id, owner: me, status: 'ACTIVE' },
@@ -141,23 +168,21 @@ resaleRouter.delete('/:id', requireRole('passenger'), wrap(async (req, res) => {
 resaleRouter.post('/:id/purchase', requireRole('passenger'), wrap(async (req, res) => {
   const buyerId = req.user!.id;
   const id = oid(req.params.id);
-  requireVerified(await mockIdentityVerifier.getStatus(req.user!), 'Buyer');
-
   const existing = await ResaleListing.findById(id).lean();
   if (!existing) throw new HttpError(404, 'Listing not found');
 
   if (existing.status === 'SOLD' && String(existing.buyer) === buyerId) {
-    const mine = await Ticket.findOne({ previousTicket: existing.ticket, owner: buyerId }).populate('train', 'name number').lean();
-    if (mine) return res.status(200).json({ ticket: ownTicket(mine), replay: true });
+    const mine = await Ticket.findOne({ previousTicket: existing.ticket, owner: buyerId }).populate('train', TRAIN_FIELDS).lean();
+    if (mine) return res.status(200).json({ ticket: ticketView(mine), replay: true });
   }
   if (String(existing.seller) === buyerId) throw new HttpError(400, 'You cannot buy your own listing');
 
-  const seller = await User.findById(existing.seller).lean();
-  if (!seller) throw new HttpError(409, 'Seller no longer exists');
-  requireVerified(await mockIdentityVerifier.getStatus(seller as any), 'Seller');
-
-  const oldTicket = await Ticket.findById(existing.ticket).lean();
-  if (!oldTicket || oldTicket.departureTime.getTime() <= Date.now()) throw new HttpError(409, 'Train has already departed');
+  const { station } = z.object({ station: z.string().optional() }).parse(req.body ?? {});
+  const oldTicket: any = await Ticket.findById(existing.ticket).populate('train', TRAIN_FIELDS).lean();
+  const boarding = oldTicket ? boardingStops(runOf(oldTicket), oldTicket.from, oldTicket.to) : [];
+  if (!boarding.length || (station && !boarding.some((s) => s.station === station))) {
+    throw new HttpError(409, 'The train has already left that station');
+  }
 
   const claimed = await ResaleListing.findOneAndUpdate(
     { _id: id, status: 'ACTIVE' },
@@ -167,11 +192,9 @@ resaleRouter.post('/:id/purchase', requireRole('passenger'), wrap(async (req, re
   if (!claimed) throw new HttpError(409, 'Listing is no longer available');
 
   let transferred = false;
-  let reference = '';
   try {
-    const pay = await simulatedPayment.charge({ amount: claimed.askingPrice, buyerId, reference: `listing-${id}` });
-    reference = pay.reference;
-    if (pay.status !== 'PAID') throw new HttpError(402, 'Payment failed');
+    // Payment is simulated.
+    const reference = `SIM-listing-${id}`;
 
     const old = await Ticket.findOneAndUpdate(
       { _id: claimed.ticket, owner: claimed.seller, status: 'LISTED' },
@@ -188,11 +211,10 @@ resaleRouter.post('/:id/purchase', requireRole('passenger'), wrap(async (req, re
       history: [{ event: 'TRANSFERRED_IN', from: claimed.seller, to: buyerId }],
     });
     await ResaleListing.updateOne({ _id: id }, { $set: { status: 'SOLD', payment: { reference, status: 'PAID' } } });
-    const populated = await Ticket.findById(fresh._id).populate('train', 'name number').lean();
-    return res.status(201).json({ ticket: ownTicket(populated) });
+    const populated = await Ticket.findById(fresh._id).populate('train', TRAIN_FIELDS).lean();
+    return res.status(201).json({ ticket: ticketView(populated) });
   } catch (e) {
     if (transferred) await Ticket.updateOne({ _id: claimed.ticket, status: 'TRANSFERRED' }, { $set: { status: 'LISTED' } });
-    if (reference) await simulatedPayment.refund(reference);
     await ResaleListing.updateOne({ _id: id, status: 'PROCESSING' }, { $set: { status: 'ACTIVE' }, $unset: { buyer: 1 } });
     throw e;
   }

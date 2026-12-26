@@ -8,8 +8,6 @@ export const TIMETABLE_DIR = path.resolve(__dirname, '../../../data/timetable');
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const DAY_MINUTES = 24 * 60;
 const BANGLADESH_OFFSET_MS = 6 * 3_600_000;
-// A ticket this far from every printed departure is not on the timetable.
-const MAX_DEPARTURE_MISMATCH_MINUTES = 60;
 
 export interface Stop {
   station: string;
@@ -40,6 +38,8 @@ export interface TimetableSet {
   /** Oldest first. */
   timetables: Timetable[];
   station: (name: string) => string | undefined;
+  /** By canonical station name. Stations without a known position are absent. */
+  coordinates: Map<string, { lat: number; lng: number }>;
 }
 
 const normalize = (value: string) => value.toLowerCase().replace(/[()\s-]/g, '');
@@ -79,7 +79,13 @@ export function loadTimetables(dir: string = TIMETABLE_DIR): TimetableSet {
   const read = (...file: string[]) => parseCsv(readFileSync(path.join(dir, ...file), 'utf8'));
 
   const stationNames = new Map<string, string>();
+  const coordinates = new Map<string, { lat: number; lng: number }>();
   for (const row of read('stations.csv')) {
+    if (row.lat && row.lng) {
+      const point = { lat: Number(row.lat), lng: Number(row.lng) };
+      if (Number.isFinite(point.lat) && Number.isFinite(point.lng)) coordinates.set(row.name, point);
+      else problems.push(`stations.csv: "${row.name}" has a position that is not a number`);
+    }
     for (const name of [row.name, ...row.aliases.split(';')].filter(Boolean)) {
       const existing = stationNames.get(normalize(name));
       if (existing && existing !== row.name) problems.push(`stations.csv: "${name}" is used by both ${existing} and ${row.name}`);
@@ -145,51 +151,12 @@ export function loadTimetables(dir: string = TIMETABLE_DIR): TimetableSet {
 
   if (!timetables.length) problems.push('no timetable folder found');
   if (problems.length) throw new Error(`Timetable problems:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
-  return { timetables, station };
+  return { timetables, station, coordinates };
 }
 
 const current = loadTimetables();
 
-/** The arrival printed in the timetable in force on the departure date, or null when the ticket matches no train. */
-export function scheduledArrival(
-  train: { name: string; number?: string },
-  from: string,
-  to: string,
-  departureTime: Date,
-  { timetables, station }: TimetableSet = current,
-): Date | null {
-  // Shifted so that the UTC fields hold Bangladesh clock time.
-  const local = new Date(departureTime.getTime() + BANGLADESH_OFFSET_MS);
-  const date = local.toISOString().slice(0, 10);
-  const timetable = [...timetables].reverse().find((candidate) => candidate.effectiveFrom <= date);
-  const fromStation = station(from);
-  const toStation = station(to);
-  if (!timetable || !fromStation || !toStation) return null;
-
-  const departureMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const match = (services: Service[]) => {
-    let best: { lateBy: number; journey: number } | null = null;
-    for (const service of services) {
-      const start = service.stops.findIndex((stop) => stop.station === fromStation);
-      const end = service.stops.findIndex((stop) => stop.station === toStation);
-      if (service.status !== 'running' || start < 0 || end <= start) continue;
-      const scheduled = toMinutes(service.stops[start].departure!)!;
-      const half = DAY_MINUTES / 2;
-      const lateBy = ((departureMinute - scheduled + half + DAY_MINUTES) % DAY_MINUTES) - half;
-      if (Math.abs(lateBy) > MAX_DEPARTURE_MISMATCH_MINUTES || (best && Math.abs(best.lateBy) <= Math.abs(lateBy))) continue;
-      best = { lateBy, journey: service.stops[end].arrivalOffset - service.stops[start].departureOffset };
-    }
-    return best;
-  };
-
-  const numbered = timetable.services.get(train.number ?? '');
-  const found = (numbered && match([numbered]))
-    ?? match([...timetable.services.values()].filter((service) => normalize(service.name) === normalize(train.name)));
-  if (!found) return null;
-  const result = new Date(departureTime.getTime() + (found.journey - found.lateBy) * 60_000);
-  result.setUTCSeconds(0, 0);
-  return result;
-}
+export const stationCoordinates = current.coordinates;
 
 /** Every train that runs under the timetable in force on the given day, by train number. */
 export function runningServices(now: Date = new Date(), { timetables }: TimetableSet = current): Map<string, Service> {

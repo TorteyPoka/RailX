@@ -1,57 +1,51 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { authenticate, requireRole, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { Train } from '../../models';
 import { broadcastLocation } from '../../socket';
-import { hasValidTicket } from './access';
 import { describeLocation, locationInput } from './location';
+import { currentRun, routeLine, savedProgress, trackTrain } from './progress';
 
 const router = Router();
 router.use(authenticate);
 
-const details = (t: any) => ({
-  id: String(t._id),
-  name: t.name,
-  number: t.number,
-  stations: t.stations ?? [],
-});
-const summary = (t: any) => ({ ...details(t), location: describeLocation(t) });
+const details = (t: any) => ({ id: String(t._id), name: t.name, number: t.number, stations: t.stations ?? [] });
 
 router.get('/', wrap(async (req, res) => {
-  const isDriver = req.user!.role === 'driver';
-  const trains = await Train.find(isDriver ? { assignedDriver: req.user!.id } : {}).select('-assignedDriver').lean();
-  // Only a driver's own trains include a position here; ticket holders use /:id/location.
-  res.json({ trains: trains.map(isDriver ? summary : details) });
+  const filter = req.user!.role === 'driver' ? { assignedDriver: req.user!.id } : {};
+  const trains = await Train.find(filter).select('name number stations').sort({ number: 1 }).lean();
+  res.json({ trains: trains.map(details) });
 }));
 
-router.get('/:id/location', wrap(async (req, res) => {
+/** Any signed-in user can follow any train. */
+router.get('/:id', wrap(async (req, res) => {
   const train = await Train.findById(req.params.id).lean();
   if (!train) throw new HttpError(404, 'Train not found');
-  if (!(await hasValidTicket(req.user!.id, req.params.id))) throw new HttpError(403, 'A valid ticket for this train is required');
-  res.json({ train: summary(train) });
+  const run = currentRun(train);
+  res.json({ train: details(train), location: describeLocation(train), run, route: run ? routeLine(train.number, run.runDate) : [] });
 }));
 
 router.post('/:id/location', requireRole('driver'), wrap(async (req, res) => {
   const body = locationInput.parse(req.body);
   const now = new Date();
-  let recordedAt: Date | undefined;
-  if (body.timestamp) {
-    recordedAt = new Date(body.timestamp);
-    if (recordedAt.getTime() > now.getTime() + 60_000) throw new HttpError(400, 'Timestamp is in the future');
-  }
-  const train = await Train.findOneAndUpdate(
-    { _id: req.params.id, assignedDriver: req.user!.id },
-    { $set: { location: { lat: body.lat, lng: body.lng, speed: body.speed, recordedAt: recordedAt ?? now, receivedAt: now } } },
-    { new: true },
-  ).lean();
-  if (!train) {
+  const recordedAt = body.timestamp ? new Date(body.timestamp) : now;
+  if (recordedAt.getTime() > now.getTime() + 60_000) throw new HttpError(400, 'Timestamp is in the future');
+
+  const own = await Train.findOne({ _id: req.params.id, assignedDriver: req.user!.id }).select('number progress').lean();
+  if (!own) {
     const exists = await Train.exists({ _id: req.params.id });
     throw new HttpError(exists ? 403 : 404, exists ? 'You are not assigned to this train' : 'Train not found');
   }
-  const location = describeLocation(train, now);
-  // The position is already saved, so a failed broadcast must not make the driver's phone retry.
-  await broadcastLocation(String(train._id), location).catch((e) => console.error('Location broadcast failed:', e));
-  res.json({ location });
+  // A position far from the route is still shown on the map, but does not change the times.
+  const progress = trackTrain(own.number!, body, savedProgress(own as any), now);
+  const train = await Train.findByIdAndUpdate(
+    own._id,
+    { $set: { location: { lat: body.lat, lng: body.lng, speed: body.speed, recordedAt, receivedAt: now }, ...(progress ? { progress } : {}) } },
+    { new: true },
+  ).lean();
+  broadcastLocation(String(own._id));
+  res.json({ location: describeLocation(train!, now), delayMinutes: progress?.delay ?? null });
 }));
 
 export default router;

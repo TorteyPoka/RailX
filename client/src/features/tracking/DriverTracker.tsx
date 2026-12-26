@@ -69,11 +69,11 @@ export default function DriverTracker() {
 
   if (error && !trains) return <p className="error">{error}</p>;
   if (!trains) return <p>Loading…</p>;
-  if (!trains.length) return <p className="card">No train is assigned to your account. Ask an admin to assign one.</p>;
+  if (!trains.length) return <p className="card">No train is assigned to you yet. Ask the admin to assign one.</p>;
 
   return (
     <div className="card stack">
-      <h2>Driver tracking</h2>
+      <h2>Train Master</h2>
       <label>Assigned train
         <select value={trainId} onChange={(e) => setTrainId(e.target.value)} disabled={tracking}>
           {trains.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.number})</option>)}

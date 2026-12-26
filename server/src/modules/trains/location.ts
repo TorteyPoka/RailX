@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { config } from '../../config';
-import { scheduledArrival } from './timetable';
 
 export const locationInput = z
   .object({
@@ -24,19 +23,7 @@ export interface LocationInfo {
   nearestStation: string | null;
 }
 
-export interface ArrivalEstimate {
-  station: string;
-  etaAt: string;
-  etaSeconds: number;
-  scheduledAt: string | null;
-  delayMinutes: number | null;
-  source: 'TIMETABLE' | 'LIVE_SPEED';
-}
-
 interface TrainLike {
-  name?: string;
-  number?: string;
-  from?: string;
   location?: { lat?: number | null; lng?: number | null; speed?: number | null; receivedAt?: Date | null } | null;
   stations?: { name: string; lat?: number | null; lng?: number | null }[] | null;
 }
@@ -82,31 +69,5 @@ export function describeLocation(
     ageSeconds,
     staleAfterSeconds,
     nearestStation,
-  };
-}
-
-export function estimateArrival(
-  train: TrainLike,
-  stationName: string,
-  now: Date = new Date(),
-  from?: string,
-  departureTime?: Date,
-): ArrivalEstimate | null {
-  const loc = train.location;
-  const station = train.stations?.find((candidate) => candidate.name.toLowerCase() === stationName.toLowerCase());
-  if (!loc || loc.lat == null || loc.lng == null || !loc.receivedAt || !loc.speed || loc.speed <= 0 || !station || station.lat == null || station.lng == null) {
-    return null;
-  }
-  const distanceKm = haversineKm(loc.lat, loc.lng, station.lat, station.lng);
-  const etaSeconds = Math.ceil((distanceKm / (loc.speed * 3.6)) * 3600);
-  const etaAt = new Date(now.getTime() + etaSeconds * 1000);
-  const scheduledAt = train.name && from && departureTime ? scheduledArrival({ name: train.name, number: train.number }, from, station.name, departureTime) : null;
-  return {
-    station: station.name,
-    etaAt: etaAt.toISOString(),
-    etaSeconds,
-    scheduledAt: scheduledAt?.toISOString() ?? null,
-    delayMinutes: scheduledAt ? Math.round((etaAt.getTime() - scheduledAt.getTime()) / 60_000) : null,
-    source: scheduledAt ? 'TIMETABLE' : 'LIVE_SPEED',
   };
 }

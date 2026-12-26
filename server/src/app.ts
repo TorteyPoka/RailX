@@ -6,7 +6,6 @@ import { config } from './config';
 import { errorHandler, notFound } from './middleware/error';
 import authRoutes from './modules/auth/routes';
 import trainRoutes from './modules/trains/routes';
-import bookingRoutes from './modules/booking/routes';
 import adminRoutes from './modules/admin/routes';
 import { resaleRouter, ticketsRouter } from './modules/tickets/routes';
 
@@ -22,7 +21,6 @@ export function createApp() {
   app.use('/api/trains', trainRoutes);
   app.use('/api/resale', resaleRouter);
   app.use('/api/tickets', ticketsRouter);
-  app.use('/api/booking', bookingRoutes);
   app.use('/api/admin', adminRoutes);
 
   // When the website has been built, serve it from here too. Page addresses all load index.html.

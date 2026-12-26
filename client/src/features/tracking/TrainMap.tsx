@@ -10,11 +10,10 @@ function Recenter({ lat, lng }: { lat: number; lng: number }) {
   return null;
 }
 
-export function TrainMap({ train, location }: { train: TrainSummary; location: StampedLocation }) {
+export function TrainMap({ train, location, route }: { train: TrainSummary; location: StampedLocation; route: [number, number][] }) {
   const now = useNow();
   const { state } = liveState(location, now);
   const stations = train.stations.filter((s) => s.lat != null && s.lng != null);
-  const route = stations.map((s) => [s.lat!, s.lng!] as [number, number]);
   const hasPos = state !== 'UNAVAILABLE' && location.lat != null && location.lng != null;
   const center: [number, number] = hasPos ? [location.lat!, location.lng!] : route[0] ?? [23.8, 90.4];
   const color = state === 'LIVE' ? '#16a34a' : '#d97706';

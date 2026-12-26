@@ -13,7 +13,7 @@ async function main() {
   await ensureDemoAccounts(password);
 
   console.log(`Seed complete with ${trains} trains. Demo logins (password for all: SEED_PASSWORD from server/.env):`);
-  console.log((await User.find().lean()).map((u) => `  ${u.email} (${u.role}, ${u.verificationStatus})`).join('\n'));
+  console.log((await User.find().lean()).map((u) => `  ${u.email} (${u.role})`).join('\n'));
   await mongoose.disconnect();
 }
 
