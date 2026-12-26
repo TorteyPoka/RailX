@@ -27,6 +27,7 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET ?? 'test-only',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   seedPassword: isMissing(process.env.SEED_PASSWORD) ? undefined : process.env.SEED_PASSWORD,
+  demoAccounts: process.env.DEMO_ACCOUNTS === 'true',
   clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
   staleAfterSeconds: num(process.env.STALE_AFTER_SECONDS, 60),
   nearStationKm: 2,

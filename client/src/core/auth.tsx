@@ -1,9 +1,9 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, ApiError, getToken, setToken } from './api';
 import type { User } from './types';
 
 interface AuthCtx {
-  user: User | null; loading: boolean;
+  user: User | null; loading: boolean; error: string | null;
   login(email: string, password: string): Promise<void>;
   register(name: string, email: string, password: string): Promise<void>;
   logout(): void;
@@ -14,10 +14,11 @@ export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(!!getToken());
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!getToken()) return;
-    api<{ user: User }>('/auth/me').then((r) => setUser(r.user)).catch(() => setToken(null)).finally(() => setLoading(false));
+    api<{ user: User }>('/auth/me').then((r) => setUser(r.user)).catch((e) => { if (e instanceof ApiError && e.status === 401) setToken(null); else setError((e as Error).message); }).finally(() => setLoading(false));
   }, []);
 
   const finish = (r: { token: string; user: User }) => { setToken(r.token); setUser(r.user); };
@@ -25,5 +26,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(async (name: string, email: string, password: string) => finish(await api('/auth/register', { method: 'POST', body: { name, email, password } })), []);
   const logout = useCallback(() => { setToken(null); setUser(null); }, []);
 
-  return <Ctx.Provider value={{ user, loading, login, register, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, error, login, register, logout }}>{children}</Ctx.Provider>;
 }

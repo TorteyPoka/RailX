@@ -22,7 +22,7 @@ export function TrainMap({ train, location }: { train: TrainSummary; location: S
   return (
     <div className="map-wrap">
       <MapContainer center={center} zoom={hasPos ? 9 : 7} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
         {route.length > 1 && <Polyline positions={route} pathOptions={{ color: '#64748b', weight: 3, dashArray: '6 6' }} />}
         {stations.map((s) => (
           <CircleMarker key={s.name} center={[s.lat!, s.lng!]} radius={5} pathOptions={{ color: '#334155', fillColor: '#fff', fillOpacity: 1 }}>

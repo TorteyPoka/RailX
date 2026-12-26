@@ -79,7 +79,9 @@ resaleRouter.get('/', wrap(async (req, res) => {
     arriveBy: z.coerce.date().optional(),
   }).parse(req.query);
   if (Boolean(arrivalStation) !== Boolean(arriveBy)) throw new HttpError(400, 'arrivalStation and arriveBy must be provided together');
-  const filter = { status: 'ACTIVE' };
+  // Tickets for trains that have left can no longer be bought.
+  const upcoming = await Ticket.distinct('_id', { status: 'LISTED', departureTime: { $gt: new Date() } });
+  const filter = { status: 'ACTIVE', ticket: { $in: upcoming } };
   const allItems: any[] | null = arrivalStation
     ? await ResaleListing.find(filter).sort({ createdAt: -1 }).populate(populateListing).lean() as any[]
     : null;
@@ -181,7 +183,7 @@ resaleRouter.post('/:id/purchase', requireRole('passenger'), wrap(async (req, re
 
     const fresh = await Ticket.create({
       ticketCode: newTicketCode(), owner: buyerId, train: old.train, from: old.from, to: old.to,
-      departureTime: old.departureTime, seat: old.seat, seatClass: old.seatClass, originalPrice: old.originalPrice,
+      departureTime: old.departureTime, runDate: old.runDate, seat: old.seat, seatClass: old.seatClass, originalPrice: old.originalPrice,
       status: 'ACTIVE', previousTicket: old._id,
       history: [{ event: 'TRANSFERRED_IN', from: claimed.seller, to: buyerId }],
     });

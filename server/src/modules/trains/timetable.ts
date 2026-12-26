@@ -24,6 +24,8 @@ export interface Service {
   /** Train number, or the name for trains printed without a number. */
   train: string;
   name: string;
+  /** intercity, mail, commuter and so on. */
+  type: string;
   status: 'running' | 'proposed';
   offDays: string[];
   stops: Stop[];
@@ -100,7 +102,7 @@ export function loadTimetables(dir: string = TIMETABLE_DIR): TimetableSet {
       if (services.has(row.train)) fail(`train ${row.train} is listed twice in trains.csv`);
       if (row.status !== 'running' && row.status !== 'proposed') fail(`train ${row.train}: status must be running or proposed`);
       for (const day of offDays) if (!DAYS.includes(day)) fail(`train ${row.train}: off day "${day}" must be one of ${DAYS.join(' ')}`);
-      services.set(row.train, { train: row.train, name: row.name, status: row.status as Service['status'], offDays, stops: [] });
+      services.set(row.train, { train: row.train, name: row.name, type: row.type, status: row.status as Service['status'], offDays, stops: [] });
     }
 
     for (const row of read(effectiveFrom, 'stops.csv')) {
@@ -188,3 +190,47 @@ export function scheduledArrival(
   result.setUTCSeconds(0, 0);
   return result;
 }
+
+/** Every train that runs under the timetable in force on the given day, by train number. */
+export function runningServices(now: Date = new Date(), { timetables }: TimetableSet = current): Map<string, Service> {
+  const date = new Date(now.getTime() + BANGLADESH_OFFSET_MS).toISOString().slice(0, 10);
+  const timetable = [...timetables].reverse().find((candidate) => candidate.effectiveFrom <= date);
+  return new Map([...(timetable?.services ?? [])].filter(([, service]) => service.status === 'running'));
+}
+
+/** The first time the train leaves its first station after the given moment, skipping its weekly off days. */
+export function nextDeparture(service: Service, after: Date): Date {
+  const [hours, minutes] = service.stops[0].departure!.split(':').map(Number);
+  const day = new Date(after.getTime() + BANGLADESH_OFFSET_MS);
+  day.setUTCHours(hours, minutes, 0, 0);
+  // DAYS starts on Saturday, getUTCDay on Sunday.
+  const isOff = () => service.offDays.includes(DAYS[(day.getUTCDay() + 1) % 7]);
+  for (let i = 0; i < 14 && (day.getTime() - BANGLADESH_OFFSET_MS <= after.getTime() || isOff()); i++) day.setUTCDate(day.getUTCDate() + 1);
+  return new Date(day.getTime() - BANGLADESH_OFFSET_MS);
+}
+
+const shiftDate = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+export interface Run {
+  /** Bangladesh date the train leaves its first station. Overnight trains reach later stops a day after it. */
+  runDate: string;
+  departureTime: Date;
+  arrivalTime: Date;
+}
+
+/** The run of a train that leaves `from` on the given Bangladesh date, or null when it does not run then. */
+export function findRun(train: string, from: string, to: string, date: string, set: TimetableSet = current): Run | null {
+  // Noon in Bangladesh, so the timetable is the one in force on that date.
+  const service = runningServices(new Date(`${date}T06:00:00Z`), set).get(train);
+  const start = service?.stops.find((stop) => stop.station === from);
+  const end = service?.stops.find((stop) => stop.station === to);
+  if (!service || !start || !end || service.stops.indexOf(end) <= service.stops.indexOf(start)) return null;
+  const firstMinute = toMinutes(service.stops[0].departure!)!;
+  const runDate = shiftDate(date, -Math.floor((firstMinute + start.departureOffset) / DAY_MINUTES));
+  if (service.offDays.includes(DAYS[(new Date(`${runDate}T00:00:00Z`).getUTCDay() + 1) % 7])) return null;
+  const at = (offset: number) => new Date(Date.parse(`${runDate}T00:00:00Z`) - BANGLADESH_OFFSET_MS + (firstMinute + offset) * 60_000);
+  return { runDate, departureTime: at(start.departureOffset), arrivalTime: at(end.arrivalOffset) };
+}
+
+/** The Bangladesh date of a moment, such as 2026-12-26. */
+export const bangladeshDate = (time: Date) => new Date(time.getTime() + BANGLADESH_OFFSET_MS).toISOString().slice(0, 10);
