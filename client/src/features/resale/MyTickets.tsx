@@ -25,7 +25,7 @@ export default function MyTickets() {
   return (
     <div className="stack">
       <h2>My tickets</h2>
-      {!tickets.length && <p className="card">You don't own any tickets yet.</p>}
+      {!tickets.length && <p className="card">You don't own any tickets yet. <Link className="link" to="/book">Book one</Link></p>}
       {tickets.map((t) => (
         <div className={`card stack ${t.status === 'ACTIVE' || t.status === 'LISTED' ? '' : 'dim'}`} key={t.id}>
           <div className="row between"><strong>{t.from} → {t.to}</strong><span className={`badge ${t.status === 'ACTIVE' ? 'green' : t.status === 'LISTED' ? 'amber' : 'grey'}`}>{STATUS_LABEL[t.status] ?? t.status}</span></div>

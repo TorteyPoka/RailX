@@ -8,6 +8,8 @@ import Marketplace from './features/resale/Marketplace';
 import MyTickets from './features/resale/MyTickets';
 import ListTicket from './features/resale/ListTicket';
 import TicketDetail from './features/resale/TicketDetail';
+import Book from './features/booking/Book';
+import Admin from './features/admin/Admin';
 
 const DriverTracker = lazy(() => import('./features/tracking/DriverTracker'));
 
@@ -18,8 +20,9 @@ function Guard({ roles, children }: { roles: Role[]; children: JSX.Element }) {
 }
 
 function Shell() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, error, logout } = useAuth();
   if (loading) return <p className="pad">Loading…</p>;
+  if (error) return <div className="pad stack"><p className="error">{error}</p><button className="btn" onClick={() => window.location.reload()}>Try again</button></div>;
   const home = user?.role === 'driver' ? '/drive' : '/';
   return (
     <>
@@ -28,7 +31,9 @@ function Shell() {
         {user && (
           <nav>
             {user.role !== 'driver' && <Link to="/">Marketplace</Link>}
+            {user.role === 'passenger' && <Link to="/book">Book</Link>}
             {user.role === 'passenger' && <Link to="/tickets">My tickets</Link>}
+            {user.role === 'admin' && <Link to="/admin">Admin</Link>}
             {user.role === 'driver' && <Link to="/drive">Tracking</Link>}
             <button className="link" onClick={() => { closeSocket(); logout(); }}>Log out</button>
           </nav>
@@ -37,7 +42,7 @@ function Shell() {
       {user && user.role !== 'driver' && (
         <div className={`banner ${user.verificationStatus === 'VERIFIED' ? 'ok' : 'warn'}`}>
           Identity: <b>{user.verificationStatus}</b> ({user.verificationProvider} verification — development only, not real NID validation)
-          {user.verificationStatus !== 'VERIFIED' && ' · you cannot list or buy tickets until an admin verifies you'}
+          {user.verificationStatus !== 'VERIFIED' && ' · you can book tickets, but not buy or sell resale tickets until an admin verifies you'}
         </div>
       )}
       <main className="pad">
@@ -48,6 +53,8 @@ function Shell() {
             <Route path="/resale/:id" element={<Guard roles={['passenger', 'admin']}><TicketDetail /></Guard>} />
             <Route path="/tickets" element={<Guard roles={['passenger']}><MyTickets /></Guard>} />
             <Route path="/tickets/:id/list" element={<Guard roles={['passenger']}><ListTicket /></Guard>} />
+            <Route path="/book" element={<Guard roles={['passenger']}><Book /></Guard>} />
+            <Route path="/admin" element={<Guard roles={['admin']}><Admin /></Guard>} />
             <Route path="/drive" element={<Guard roles={['driver']}><DriverTracker /></Guard>} />
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>

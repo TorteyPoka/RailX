@@ -1,0 +1,26 @@
+# Free hosting for the demo: one service runs the API and serves the built website.
+services:
+  - type: web
+    name: railx
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev --prefix server && npm run build --prefix server && npm ci --include=dev --prefix client && npm run build --prefix client
+    startCommand: node server/dist/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_DNS_SERVERS
+        value: ""
+      - key: DEMO_ACCOUNTS
+        value: "true"
+      # Render asks for these two when the service is created.
+      - key: MONGODB_URI
+        sync: false
+      - key: SEED_PASSWORD
+        sync: false

@@ -25,3 +25,8 @@ input, select { padding:10px; border:1px solid var(--line); border-radius:8px; f
 .map-wrap { position:relative; height:320px; border-radius:12px; overflow:hidden; border:1px solid var(--line); }
 .map-overlay { position:absolute; inset:auto 8px 8px 8px; z-index:1000; background:rgba(15,23,42,.85); color:#fff; padding:8px 12px; border-radius:8px; font-size:.85rem; }
 .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; } .kv dt { color:var(--muted); } .kv dd { margin:0; }
+.wrap { flex-wrap:wrap; } .notice { background:#dcfce7; color:#14532d; padding:10px 14px; border-radius:8px; margin:0; }
+.seats { display:grid; grid-template-columns:repeat(auto-fill, minmax(68px, 1fr)); gap:6px; }
+.seat { padding:9px 0; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); cursor:pointer; }
+.seat.on { background:var(--brand); border-color:var(--brand); color:#fff; } .seat:disabled { opacity:.35; text-decoration:line-through; cursor:not-allowed; }
+.btn.row { display:flex; }

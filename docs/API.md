@@ -18,6 +18,15 @@ All endpoints are under `/api`. Auth: `Authorization: Bearer <jwt>`. Errors: `{ 
 
 Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` with a train id, listen for `train:location` `{trainId, location}`. Clients cannot publish locations. Tickets are checked on joining and again on every update; `train:access-denied` `{trainId}` means the user has no valid ticket and will get no more updates.
 
+## Booking
+Stations are timetable names and `date` is the Bangladesh date the train leaves `from`. Off days are respected. Fares and seat plans are demo values.
+| Method | Path | Notes |
+|---|---|---|
+| GET | /booking/stations | station names |
+| GET | /booking/search?from&to&date | trains still to depart, with times, and fare and seats left per class |
+| GET | /booking/seats?trainId&from&to&date&seatClass | every seat, with `taken` |
+| POST | /booking | passenger, `{trainId,from,to,date,seatClass,seat}` → 201 / 409 seat taken / 422 not running or departed |
+
 ## Resale
 | Method | Path | Notes |
 |---|---|---|
@@ -31,6 +40,8 @@ Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` wit
 ## Admin (role `admin`)
 | Method | Path | Notes |
 |---|---|---|
+| GET | /admin/users | all accounts, newest first |
+| GET | /admin/trains | trains with driver, off days, and stops with timetable departure times |
 | PATCH | /admin/users/:id/verification | `{status: VERIFIED\|PENDING\|REJECTED}` (mock verification) |
 | PATCH | /admin/trains/:id/driver | `{driverId}` |
-| POST | /admin/tickets | `{ownerId,trainId,from,to,departureTime(ISO),seat,seatClass,originalPrice,journeyCancelled?}` |
+| POST | /admin/tickets | `{ownerId,trainId,from,to,departureTime(ISO),seat,seatClass,originalPrice,journeyCancelled?}`; the owner must be a passenger, and the train must run from `from` to `to` |

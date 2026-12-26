@@ -4,6 +4,8 @@ export const ROLES = ['passenger', 'driver', 'admin'] as const;
 export const VERIFICATION = ['VERIFIED', 'PENDING', 'REJECTED'] as const;
 export const TICKET_STATUS = ['ACTIVE', 'LISTED', 'TRANSFERRED', 'USED', 'CANCELLED', 'EXPIRED'] as const;
 export const LISTING_STATUS = ['ACTIVE', 'PROCESSING', 'SOLD', 'CANCELLED'] as const;
+/** A ticket in one of these states keeps its seat taken. */
+export const SEAT_HOLDING_STATUS = ['ACTIVE', 'LISTED'] as const;
 export type Role = (typeof ROLES)[number];
 export type VerificationStatus = (typeof VERIFICATION)[number];
 
@@ -55,6 +57,8 @@ const ticketSchema = new Schema({
   from: { type: String, required: true },
   to: { type: String, required: true },
   departureTime: { type: Date, required: true },
+  /** Bangladesh date the train leaves its first station, which identifies the run whose seat this is. */
+  runDate: String,
   seat: { type: String, required: true },
   seatClass: { type: String, required: true },
   originalPrice: { type: Number, required: true, min: 0 },
@@ -63,6 +67,11 @@ const ticketSchema = new Schema({
   previousTicket: { type: Schema.Types.ObjectId, ref: 'Ticket' },
   history: [historySchema],
 });
+
+ticketSchema.index(
+  { train: 1, runDate: 1, seat: 1 },
+  { unique: true, partialFilterExpression: { runDate: { $exists: true }, status: { $in: [...SEAT_HOLDING_STATUS] } } },
+);
 
 const listingSchema = new Schema(
   {
