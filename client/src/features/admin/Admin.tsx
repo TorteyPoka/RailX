@@ -1,11 +1,11 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api';
-import type { User } from '../../core/types';
 
+type Driver = { id: string; name: string; email: string };
 interface AdminTrain { id: string; name: string; number: string; from: string; to: string; masterId: string | null }
 
 export default function Admin() {
-  const [users, setUsers] = useState<User[] | null>(null);
+  const [drivers, setDrivers] = useState<Driver[] | null>(null);
   const [trains, setTrains] = useState<AdminTrain[] | null>(null);
   const [trainId, setTrainId] = useState('');
   const [userId, setUserId] = useState('');
@@ -13,12 +13,12 @@ export default function Admin() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [u, t] = await Promise.all([api<{ users: User[] }>('/admin/users'), api<{ trains: AdminTrain[] }>('/admin/trains')]);
-    setUsers(u.users); setTrains(t.trains);
+    const [u, t] = await Promise.all([api<{ drivers: Driver[] }>('/admin/drivers'), api<{ trains: AdminTrain[] }>('/admin/trains')]);
+    setDrivers(u.drivers); setTrains(t.trains);
   }, []);
   useEffect(() => { load().catch((e: Error) => setError(e.message)); }, [load]);
 
-  if (!users || !trains) return error ? <p className="error">{error}</p> : <p>Loading…</p>;
+  if (!drivers || !trains) return error ? <p className="error">{error}</p> : <p>Loading…</p>;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError(null); setNotice(null);
@@ -33,10 +33,10 @@ export default function Admin() {
     <div className="stack">
       <form className="card stack" onSubmit={submit}>
         <h2>Assign a Train Master</h2>
-        <label>Account
+        <label>Driver
           <select value={userId} onChange={(e) => setUserId(e.target.value)} required>
             <option value="">Choose…</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email}){u.role === 'driver' ? ' · Train Master' : ''}</option>)}
+            {drivers.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
           </select>
         </label>
         <label>Train
@@ -45,7 +45,7 @@ export default function Admin() {
             {trains.map((t) => <option key={t.id} value={t.id}>{t.number} {t.name} ({t.from} → {t.to})</option>)}
           </select>
         </label>
-        <p className="muted small">A passenger account you choose becomes a Train Master account.</p>
+        <p className="muted small">New drivers appear here after they register as a Train Master.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <button className="btn">Assign</button>
@@ -54,7 +54,7 @@ export default function Admin() {
         <h2>Assigned trains</h2>
         {!assigned.length && <p className="muted">None yet.</p>}
         {assigned.map((t) => (
-          <div key={t.id}><strong>{t.number} {t.name}</strong><div className="muted small">{users.find((u) => u.id === t.masterId)?.name ?? 'Unknown account'}</div></div>
+          <div key={t.id}><strong>{t.number} {t.name}</strong><div className="muted small">{drivers.find((u) => u.id === t.masterId)?.name ?? 'Unknown account'}</div></div>
         ))}
       </section>
     </div>

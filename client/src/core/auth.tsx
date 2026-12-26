@@ -5,7 +5,7 @@ import type { User } from './types';
 interface AuthCtx {
   user: User | null; loading: boolean; error: string | null;
   login(email: string, password: string): Promise<void>;
-  register(name: string, email: string, password: string): Promise<void>;
+  register(name: string, email: string, password: string, role: 'passenger' | 'driver'): Promise<void>;
   logout(): void;
 }
 const Ctx = createContext<AuthCtx>(null!);
@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const finish = (r: { token: string; user: User }) => { setToken(r.token); setUser(r.user); };
   const login = useCallback(async (email: string, password: string) => finish(await api('/auth/login', { method: 'POST', body: { email, password } })), []);
-  const register = useCallback(async (name: string, email: string, password: string) => finish(await api('/auth/register', { method: 'POST', body: { name, email, password } })), []);
+  const register = useCallback(async (name: string, email: string, password: string, role: 'passenger' | 'driver') => finish(await api('/auth/register', { method: 'POST', body: { name, email, password, role } })), []);
   const logout = useCallback(() => { setToken(null); setUser(null); }, []);
 
   return <Ctx.Provider value={{ user, loading, error, login, register, logout }}>{children}</Ctx.Provider>;

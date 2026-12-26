@@ -5,7 +5,7 @@ All endpoints are under `/api`. Auth: `Authorization: Bearer <jwt>`. Errors: `{ 
 ## Auth
 | Method | Path | Notes |
 |---|---|---|
-| POST | /auth/register | `{name,email,password(>=8)}` → creates **passenger** |
+| POST | /auth/register | `{name,email,password(>=8)}` → `role` is `passenger` (default) or `driver` |
 | POST | /auth/login | `{email,password}` → `{token,user}` |
 | GET | /auth/me | current user |
 
@@ -32,6 +32,6 @@ Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` wit
 ## Admin (role `admin`)
 | Method | Path | Notes |
 |---|---|---|
-| GET | /admin/users | passengers and Train Masters |
+| GET | /admin/drivers | Train Master accounts only |
 | GET | /admin/trains | trains with `masterId` |
-| PUT | /admin/trains/:id/master | `{userId}`; a passenger account becomes a Train Master |
+| PUT | /admin/trains/:id/master | `{userId}` of a driver account |

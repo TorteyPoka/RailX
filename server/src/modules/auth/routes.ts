@@ -13,6 +13,8 @@ const registerSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email().max(120),
   password: z.string().min(8).max(100),
+  // A driver can do nothing with a train until the admin assigns one. Admins cannot sign up.
+  role: z.enum(['passenger', 'driver']).default('passenger'),
 });
 const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
 
@@ -28,7 +30,7 @@ const publicUser = (u: { _id: unknown; name: string; email: string; role: string
 router.post('/register', wrap(async (req, res) => {
   const body = registerSchema.parse(req.body);
   if (await User.exists({ email: body.email.toLowerCase() })) throw new HttpError(409, 'Email already registered');
-  const user = await User.create({ ...body, passwordHash: await bcrypt.hash(body.password, 12), role: 'passenger' });
+  const user = await User.create({ ...body, passwordHash: await bcrypt.hash(body.password, 12) });
   res.status(201).json({ token: sign(String(user._id)), user: publicUser(user) });
 }));
 
