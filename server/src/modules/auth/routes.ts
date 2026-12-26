@@ -18,13 +18,11 @@ const loginSchema = z.object({ email: z.string().trim().email(), password: z.str
 
 const sign = (id: string) => jwt.sign({}, config.jwtSecret, { subject: id, expiresIn: config.jwtExpiresIn } as jwt.SignOptions);
 
-const publicUser = (u: { _id: unknown; name: string; email: string; role: string; verificationStatus: string }) => ({
+const publicUser = (u: { _id: unknown; name: string; email: string; role: string }) => ({
   id: String(u._id),
   name: u.name,
   email: u.email,
   role: u.role,
-  verificationStatus: u.verificationStatus,
-  verificationProvider: 'MOCK',
 });
 
 router.post('/register', wrap(async (req, res) => {

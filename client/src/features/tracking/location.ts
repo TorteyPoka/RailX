@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../core/api';
 import { getSocket } from '../../core/socket';
-import type { LocationInfo, StampedLocation, TrainSummary } from '../../core/types';
+import type { LocationInfo, RunState, StampedLocation, TrainSummary } from '../../core/types';
 
 export const stamp = (l: LocationInfo): StampedLocation => ({ ...l, clientReceivedAt: Date.now() });
 
@@ -20,43 +20,41 @@ export function useNow(intervalMs = 5000): number {
   return now;
 }
 
-export function useTrainLocation(trainId: string | undefined) {
-  const [train, setTrain] = useState<TrainSummary | null>(null);
-  const [location, setLocation] = useState<StampedLocation | null>(null);
+// Times move on even when the Train Master sends nothing, so ask again now and then.
+const REFRESH_MS = 60_000;
+
+export function useTrainLocation(trainId: string) {
+  const [data, setData] = useState<{ train: TrainSummary; location: StampedLocation; run: RunState | null; route: [number, number][] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(true);
 
   useEffect(() => {
-    if (!trainId) return;
     let cancelled = false;
+    setData(null); setError(null);
     const socket = getSocket();
     const load = () =>
-      api<{ train: TrainSummary }>(`/trains/${trainId}/location`)
-        .then((r) => { if (!cancelled) { setTrain(r.train); setLocation(stamp(r.train.location)); setError(null); } })
+      api<{ train: TrainSummary; location: LocationInfo; run: RunState | null; route: [number, number][] }>(`/trains/${trainId}`)
+        .then((r) => { if (!cancelled) { setData({ ...r, location: stamp(r.location) }); setError(null); } })
         .catch((e: Error) => !cancelled && setError(e.message));
 
-    const onLoc = (m: { trainId: string; location: LocationInfo }) => m.trainId === trainId && setLocation(stamp(m.location));
-    const onDenied = (m: { trainId: string }) => {
-      if (m.trainId !== trainId) return;
-      setLocation(null); setError('A valid ticket for this train is required');
-    };
-    const join = () => { socket.emit('train:join', trainId); setConnected(true); load(); };
+    const onLoc = (m: { trainId: string }) => { if (m.trainId === trainId) void load(); };
+    const join = () => { socket.emit('train:join', trainId); setConnected(true); void load(); };
     const onDisc = () => setConnected(false);
 
     socket.on('train:location', onLoc);
-    socket.on('train:access-denied', onDenied);
     socket.on('connect', join);
     socket.on('disconnect', onDisc);
-    if (socket.connected) join(); else load();
+    if (socket.connected) join(); else void load();
+    const timer = setInterval(load, REFRESH_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
       socket.emit('train:leave', trainId);
       socket.off('train:location', onLoc);
-      socket.off('train:access-denied', onDenied);
       socket.off('connect', join);
       socket.off('disconnect', onDisc);
     };
   }, [trainId]);
 
-  return { train, location, error, connected };
+  return { data, error, connected };
 }

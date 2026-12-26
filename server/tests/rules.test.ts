@@ -1,43 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { checkEligibility } from '../src/modules/tickets/rules';
-import { canTrack } from '../src/modules/trains/access';
-import { describeLocation, estimateArrival, haversineKm } from '../src/modules/trains/location';
+import { boardingStops, isExpired } from '../src/modules/tickets/rules';
+import { describeLocation, haversineKm } from '../src/modules/trains/location';
+import { runState, trackTrain } from '../src/modules/trains/progress';
+import { stationCoordinates } from '../src/modules/trains/timetable';
 
-const rules = { minHoursBeforeDeparture: 2, maxPriceRatio: 1, allowCancelledJourney: false };
 const now = new Date('2026-01-01T00:00:00Z');
-const ticket = (o: Partial<any> = {}) => ({
-  owner: 'u1', status: 'ACTIVE', originalPrice: 1000, journeyCancelled: false,
-  departureTime: new Date('2026-01-01T10:00:00Z'), ...o,
-});
-
-describe('checkEligibility', () => {
-  it('accepts an active, owned, future ticket at or below original price', () => {
-    expect(checkEligibility(ticket(), 'u1', 900, now, rules).ok).toBe(true);
-  });
-  it.each(['LISTED', 'TRANSFERRED', 'USED', 'CANCELLED', 'EXPIRED'])('rejects %s tickets', (status) => {
-    expect(checkEligibility(ticket({ status }), 'u1', 900, now, rules).ok).toBe(false);
-  });
-  it('rejects non-owners', () => expect(checkEligibility(ticket(), 'u2', 900, now, rules).ok).toBe(false));
-  it('rejects price above cap', () => expect(checkEligibility(ticket(), 'u1', 1001, now, rules).ok).toBe(false));
-  it('rejects cancelled journeys unless configured', () => {
-    expect(checkEligibility(ticket({ journeyCancelled: true }), 'u1', 900, now, rules).ok).toBe(false);
-    expect(checkEligibility(ticket({ journeyCancelled: true }), 'u1', 900, now, { ...rules, allowCancelledJourney: true }).ok).toBe(true);
-  });
-  it('rejects inside the cutoff window', () => {
-    const late = ticket({ departureTime: new Date('2026-01-01T01:00:00Z') });
-    expect(checkEligibility(late, 'u1', 900, now, rules).ok).toBe(false);
-  });
-});
-
-describe('canTrack', () => {
-  const departed = (hoursAgo: number) => ticket({ departureTime: new Date(now.getTime() - hoursAgo * 3_600_000) });
-  it('allows tracking before departure', () => expect(canTrack(ticket(), now)).toBe(true));
-  it('keeps tracking on during the journey', () => expect(canTrack(departed(12), now)).toBe(true));
-  it('stops once the journey is over', () => expect(canTrack(departed(18), now)).toBe(false));
-  it.each(['LISTED', 'TRANSFERRED', 'USED', 'CANCELLED', 'EXPIRED'])('rejects %s tickets', (status) =>
-    expect(canTrack(ticket({ status }), now)).toBe(false));
-  it('rejects cancelled journeys', () => expect(canTrack(ticket({ journeyCancelled: true }), now)).toBe(false));
-});
 
 describe('describeLocation', () => {
   const stations = [{ name: 'Feni', lat: 23.0159, lng: 91.3976 }];
@@ -64,33 +31,56 @@ describe('describeLocation', () => {
   it('haversine is sane', () => expect(haversineKm(23.7329, 90.4255, 22.3303, 91.8312)).toBeGreaterThan(200));
 });
 
-describe('estimateArrival', () => {
-  const train = {
-    stations: [
-      { name: 'Feni', lat: 23.0159, lng: 91.3976 },
-      { name: 'Chattogram', lat: 22.3303, lng: 91.8312 },
-    ],
-    location: { lat: 23.02, lng: 91.4, speed: 10, receivedAt: now },
-  };
-  it('estimates arrival from current distance and speed', () => {
-    const result = estimateArrival(train, 'feni', now);
-    expect(result?.station).toBe('Feni');
-    expect(result?.etaSeconds).toBeGreaterThan(0);
-    expect(new Date(result!.etaAt).getTime()).toBe(now.getTime() + result!.etaSeconds * 1000);
+// Suborno Express 702 leaves Dhaka at 16:30 Bangladesh time and reaches Chattogram at 21:25. 2026-12-29 is a Tuesday.
+const day = '2026-12-29';
+const at = (time: string) => new Date(`${day}T${time}:00+06:00`);
+const dhaka = stationCoordinates.get('Dhaka')!;
+const train = (progress: ReturnType<typeof trackTrain>, receivedAt?: Date) => ({ number: '702', progress, location: { receivedAt } });
+
+describe('train progress', () => {
+  it('holds a late train at its first station until the Train Master leaves', () => {
+    const progress = trackTrain('702', dhaka, null, at('17:00'))!;
+    expect(progress).toMatchObject({ runDate: day, offset: 0, delay: 30 });
+    const run = runState(train(progress, at('17:00')), day, at('17:00'))!;
+    expect(run.source).toBe('LIVE');
+    expect(run.stops[0].passed).toBe(false);
+    expect(run.stops[run.stops.length - 1].expectedArrival).toBe(at('21:55').toISOString());
   });
-  it('returns null when speed or station data cannot support an estimate', () => {
-    expect(estimateArrival({ ...train, location: { ...train.location, speed: 0 } }, 'Feni', now)).toBeNull();
-    expect(estimateArrival(train, 'Dhaka', now)).toBeNull();
+  it('follows the timetable when no position has been sent', () => {
+    expect(runState(train(null), day, at('16:00'))!.stops[0].passed).toBe(false);
+    const run = runState(train(null), day, at('16:40'))!;
+    expect(run.stops[0].passed).toBe(true);
+    expect(run.delayMinutes).toBeNull();
   });
-  it('uses the published terminal arrival for a matching service', () => {
-    const result = estimateArrival(
-      { ...train, name: 'Suborno Express' },
-      'Chattogram',
-      now,
-      'Dhaka',
-      new Date('2026-01-01T16:30:00+06:00'),
-    );
-    expect(result?.scheduledAt).toBe('2026-01-01T15:25:00.000Z');
-    expect(result?.source).toBe('TIMETABLE');
+  it('carries the last delay forward once the position goes stale', () => {
+    const progress = trackTrain('702', dhaka, null, at('17:00'));
+    const run = runState(train(progress, at('17:00')), day, at('17:30'))!;
+    expect(run.source).toBe('LAST_KNOWN');
+    expect(run.delayMinutes).toBe(30);
+    expect(run.stops[0].passed).toBe(true);
+  });
+  it('measures the delay of a non-stop train part way along the line', () => {
+    const progress = trackTrain('702', stationCoordinates.get('Cumilla')!, null, at('20:00'))!;
+    expect(progress.runDate).toBe(day);
+    expect(progress.offset).toBeGreaterThan(60);
+    expect(progress.offset).toBeLessThan(240);
+  });
+  it('ignores a position far from the route', () => expect(trackTrain('702', { lat: 25.7, lng: 89.2 }, null, at('17:00'))).toBeNull());
+});
+
+describe('tickets follow the train', () => {
+  const run = (time: string) => runState(train(null), day, at(time));
+  it('offers only the stations the train has yet to leave', () => {
+    const before = boardingStops(run('16:00'), 'Dhaka', 'Chattogram').map((s) => s.station);
+    const after = boardingStops(run('16:40'), 'Dhaka', 'Chattogram').map((s) => s.station);
+    expect(before[0]).toBe('Dhaka');
+    expect(after).not.toContain('Dhaka');
+    expect(after).toContain('Dhaka Airport');
+    expect(boardingStops(run('20:00'), 'Dhaka', 'Dhaka Airport')).toEqual([]);
+  });
+  it('expires once the train reaches the final station', () => {
+    expect(isExpired(run('21:00'), 'Chattogram')).toBe(false);
+    expect(isExpired(run('21:25'), 'Chattogram')).toBe(true);
+    expect(isExpired(null, 'Chattogram')).toBe(true);
   });
 });

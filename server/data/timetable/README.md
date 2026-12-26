@@ -4,11 +4,13 @@ The base schedule for measuring train timing. Each dated folder is one edition a
 
 | File | One row per | Columns |
 |---|---|---|
-| `stations.csv` | station, shared by all editions | English name, Bangla name, other spellings separated by `;` |
+| `stations.csv` | station, shared by all editions | English name, Bangla name, other spellings separated by `;`, latitude, longitude |
 | `<date>/trains.csv` | train | number, name, region, type, status, weekly off days, note |
 | `<date>/stops.csv` | stop, in travel order | train, station, arrival, departure, note |
 
 Times are Bangladesh time, `HH:MM`, 24-hour. Off days refer to the day the train leaves its first station. Trains the PDF prints without a number use their name instead. `proposed` trains are kept but never matched to a ticket.
+
+Station positions come from [Overture Maps](https://overturemaps.org) (release 2026-12-16, derived from OpenStreetMap, © OpenStreetMap contributors, ODbL). They were matched by name. Stations left blank were not found; the app times them from the timetable, and you can fill them in by hand.
 
 ## Loading a new schedule
 

@@ -10,7 +10,7 @@ describe('API (no DB)', () => {
   it('rejects unauthenticated location update', async () =>
     expect((await request(app).post('/api/trains/abc/location').send({ lat: 1, lng: 1 })).status).toBe(401));
   it('rejects unauthenticated location reads', async () =>
-    expect((await request(app).get('/api/trains/abc/location')).status).toBe(401));
+    expect((await request(app).get('/api/trains/abc')).status).toBe(401));
   it('validates registration body', async () => {
     const res = await request(app).post('/api/auth/register').send({ name: 'A', email: 'nope', password: 'x' });
     expect(res.status).toBe(400);

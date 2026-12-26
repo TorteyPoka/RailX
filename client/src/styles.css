@@ -30,3 +30,4 @@ input, select { padding:10px; border:1px solid var(--line); border-radius:8px; f
 .seat { padding:9px 0; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); cursor:pointer; }
 .seat.on { background:var(--brand); border-color:var(--brand); color:#fff; } .seat:disabled { opacity:.35; text-decoration:line-through; cursor:not-allowed; }
 .btn.row { display:flex; }
+.stops { width:100%; border-collapse:collapse; font-size:.85rem; } .stops th, .stops td { text-align:left; padding:5px 4px; border-bottom:1px solid var(--line); }

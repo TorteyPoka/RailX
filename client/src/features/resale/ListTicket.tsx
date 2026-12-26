@@ -32,9 +32,9 @@ export default function ListTicket() {
       <h2>List for resale</h2>
       <div>{ticket.from} → {ticket.to} · {ticket.train.name} · Seat {ticket.seat}</div>
       <label>Asking price (৳)
-        <input type="number" min={1} step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />
+        <input type="number" min={1} max={ticket.originalPrice} step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />
       </label>
-      <p className="muted small">Original price {money(ticket.originalPrice)}. The server enforces the resale price cap and eligibility rules.</p>
+      <p className="muted small">Original price {money(ticket.originalPrice)}. You cannot ask more than that.</p>
       {error && <p className="error">{error}</p>}
       <button className="btn" disabled={busy}>{busy ? 'Listing…' : 'List ticket'}</button>
     </form>

@@ -2,12 +2,12 @@ import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { HttpError } from './error';
-import { Role, User, VerificationStatus } from '../models';
+import { Role, User } from '../models';
 
 declare global {
   namespace Express {
     interface Request {
-      user?: { id: string; name: string; role: Role; verificationStatus: VerificationStatus };
+      user?: { id: string; name: string; role: Role };
     }
   }
 }
@@ -29,7 +29,7 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
     }
     const user = await User.findById(sub).lean();
     if (!user) throw new HttpError(401, 'Account no longer exists');
-    req.user = { id: String(user._id), name: user.name, role: user.role as Role, verificationStatus: user.verificationStatus as VerificationStatus };
+    req.user = { id: String(user._id), name: user.name, role: user.role as Role };
     next();
   } catch (e) {
     next(e);
