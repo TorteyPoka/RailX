@@ -2,14 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
-import { ResaleListing, Ticket, Train, User } from '../../models';
+import { Train, User } from '../../models';
 
 const router = Router();
 router.use(authenticate, requireRole('admin'));
 
-router.get('/users', wrap(async (_req, res) => {
-  const users = await User.find({ role: { $ne: 'admin' } }).sort({ createdAt: -1 }).lean();
-  res.json({ users: users.map((u) => ({ id: String(u._id), name: u.name, email: u.email, role: u.role })) });
+/** Only Train Master (driver) accounts: they are the only ones a train can be given to. */
+router.get('/drivers', wrap(async (_req, res) => {
+  const drivers = await User.find({ role: 'driver' }).sort({ createdAt: -1 }).lean();
+  res.json({ drivers: drivers.map((u) => ({ id: String(u._id), name: u.name, email: u.email })) });
 }));
 
 router.get('/trains', wrap(async (_req, res) => {
@@ -23,21 +24,13 @@ router.get('/trains', wrap(async (_req, res) => {
   });
 }));
 
-/** Makes an account the Train Master of one train. A passenger account becomes a Train Master account. */
+/** Makes a driver the Train Master of one train. */
 router.put('/trains/:id/master', wrap(async (req, res) => {
   const { userId } = z.object({ userId: z.string() }).parse(req.body);
-  const user = await User.findOne({ _id: userId, role: { $ne: 'admin' } });
-  if (!user) throw new HttpError(404, 'Account not found');
+  const user = await User.findOne({ _id: userId, role: 'driver' });
+  if (!user) throw new HttpError(404, 'Driver not found');
   const train = await Train.findById(req.params.id);
   if (!train) throw new HttpError(404, 'Train not found');
-
-  if (user.role !== 'driver') {
-    // A Train Master has no tickets to sell, so take any of theirs off the market.
-    await ResaleListing.updateMany({ seller: user._id, status: 'ACTIVE' }, { $set: { status: 'CANCELLED' } });
-    await Ticket.updateMany({ owner: user._id, status: 'LISTED' }, { $set: { status: 'ACTIVE' } });
-    user.role = 'driver';
-    await user.save();
-  }
   await Train.updateMany({ assignedDriver: user._id }, { $unset: { assignedDriver: 1 } });
   await Train.updateOne({ _id: train._id }, { assignedDriver: user._id });
   res.json({ id: String(train._id), masterId: String(user._id) });
