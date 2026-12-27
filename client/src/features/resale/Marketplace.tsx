@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../core/api';
-import { dateTime, delayText, money } from '../../core/format';
+import { dateTime, money } from '../../core/format';
 import type { ListingCard } from '../../core/types';
+import DelayBadge from '../tracking/DelayBadge';
+import Icon from '../../ui/Icon';
+import { Empty, ErrorText, Loading, Route } from '../../ui/feedback';
 
 export default function Marketplace() {
   const [items, setItems] = useState<ListingCard[] | null>(null);
@@ -31,30 +34,34 @@ export default function Marketplace() {
 
   return (
     <div className="stack">
-      <h2>Resale tickets</h2>
-      <label>Where will you board?
+      <h1 className="title"><Icon name="swap" />Resale tickets</h1>
+      <label className="narrow" style={{ margin: 0 }}>Where will you board?
         <select value={station} onChange={(e) => { setPage(1); setStation(e.target.value); }}>
           <option value="">Any station</option>
           {stations.map((s) => <option key={s}>{s}</option>)}
         </select>
       </label>
-      {error && <p className="error">{error}</p>}
-      {!items && !error && <p>Loading listings…</p>}
-      {items && !items.length && <p className="card">No tickets are available{station && ` for boarding at ${station}`} right now.</p>}
+      {error && <ErrorText>{error}</ErrorText>}
+      {!items && !error && <Loading label="Loading listings…" />}
+      {items && !items.length && <Empty>No tickets are available{station && ` for boarding at ${station}`} right now.</Empty>}
+      <div className="grid">
       {items?.map((l) => (
-        <div className="card stack" key={l.id}>
+        <div className="card stack ticket" key={l.id}>
           <div className="row between">
-            <strong>{l.ticket.from} → {l.ticket.to}</strong>
+            <Route from={l.ticket.from} to={l.ticket.to} />
             <span className="price">{money(l.askingPrice)}</span>
           </div>
+          <div className="tear" />
           <div>{l.ticket.train.name} ({l.ticket.train.number}) · {l.ticket.seatClass} · Seat {l.ticket.seat}</div>
           <div className="muted">Original {money(l.ticket.originalPrice)} · seller {l.sellerName}</div>
           {l.boarding && <div>
-            Train expected to leave {l.boarding.station} {dateTime(l.boarding.expectedDeparture)} · <strong>{delayText(l.delayMinutes)}</strong>
+            <DelayBadge minutes={l.delayMinutes} />
+            <div className="small">Expected to leave {l.boarding.station}: {dateTime(l.boarding.expectedDeparture)}</div>
           </div>}
-          <Link className="btn" to={`/resale/${l.id}${station ? `?station=${encodeURIComponent(station)}` : ''}`}>{l.isMine ? 'View my listing' : 'View & buy'}</Link>
+          <Link className="btn" to={`/resale/${l.id}${station ? `?station=${encodeURIComponent(station)}` : ''}`}>{l.isMine ? 'View my listing' : 'View & buy'}<Icon name="arrow" /></Link>
         </div>
       ))}
+      </div>
       {total > limit && (
         <div className="row between">
           <button className="btn secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>

@@ -2,6 +2,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../../core/api';
 import type { TrainSummary } from '../../core/types';
 import { trainLabel } from '../tracking/trainList';
+import Icon from '../../ui/Icon';
+import { ErrorText } from '../../ui/feedback';
 
 const bangladeshToday = () => new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 10);
 
@@ -36,8 +38,8 @@ export default function AddTicket({ onAdded }: { onAdded: () => void }) {
   };
 
   return (
-    <form className="card stack" onSubmit={submit}>
-      <label>Train
+    <form className="card fields page" onSubmit={submit}>
+      <label className="full">Train
         <select value={trainId} onChange={(e) => pickTrain(e.target.value)} required>
           <option value="">Choose a train…</option>
           {trains.map((t) => <option key={t.id} value={t.id}>{trainLabel(t)}</option>)}
@@ -61,8 +63,8 @@ export default function AddTicket({ onAdded }: { onAdded: () => void }) {
       </label>
       <label>Seat<input value={seat} onChange={(e) => setSeat(e.target.value)} placeholder="e.g. KA-12" required /></label>
       <label>Price you paid (৳)<input type="number" min={1} value={price} onChange={(e) => setPrice(e.target.value)} required /></label>
-      {error && <p className="error">{error}</p>}
-      <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save ticket'}</button>
+      {error && <div className="full"><ErrorText>{error}</ErrorText></div>}
+      <button className="btn full" disabled={busy}><Icon name="check" />{busy ? 'Saving…' : 'Save ticket'}</button>
     </form>
   );
 }

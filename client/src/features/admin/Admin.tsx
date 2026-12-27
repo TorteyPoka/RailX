@@ -1,5 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api';
+import Icon from '../../ui/Icon';
+import { ErrorText, Loading, toast } from '../../ui/feedback';
 
 type Driver = { id: string; name: string; email: string };
 interface AdminTrain { id: string; name: string; number: string; from: string; to: string; masterId: string | null }
@@ -10,7 +12,6 @@ export default function Admin() {
   const [trainId, setTrainId] = useState('');
   const [userId, setUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [u, t] = await Promise.all([api<{ drivers: Driver[] }>('/admin/drivers'), api<{ trains: AdminTrain[] }>('/admin/trains')]);
@@ -18,19 +19,20 @@ export default function Admin() {
   }, []);
   useEffect(() => { load().catch((e: Error) => setError(e.message)); }, [load]);
 
-  if (!drivers || !trains) return error ? <p className="error">{error}</p> : <p>Loading…</p>;
+  if (!drivers || !trains) return error ? <ErrorText>{error}</ErrorText> : <Loading />;
 
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); setError(null); setNotice(null);
+    e.preventDefault(); setError(null);
     try {
       await api(`/admin/trains/${trainId}/master`, { method: 'PUT', body: { userId } });
-      setNotice('Train Master assigned.'); await load();
+      toast('Train Master assigned.'); await load();
     } catch (err) { setError((err as Error).message); }
   };
   const assigned = trains.filter((t) => t.masterId);
 
   return (
-    <div className="stack">
+    <div className="stack medium">
+      <h1 className="title"><Icon name="users" />Train Masters</h1>
       <form className="card stack" onSubmit={submit}>
         <h2>Assign a Train Master</h2>
         <label>Driver
@@ -46,15 +48,14 @@ export default function Admin() {
           </select>
         </label>
         <p className="muted small">New drivers appear here after they register as a Train Master.</p>
-        {error && <p className="error" role="alert">{error}</p>}
-        {notice && <p className="notice" role="status">{notice}</p>}
-        <button className="btn">Assign</button>
+        {error && <ErrorText>{error}</ErrorText>}
+        <button className="btn"><Icon name="check" />Assign</button>
       </form>
       <section className="card stack">
         <h2>Assigned trains</h2>
         {!assigned.length && <p className="muted">None yet.</p>}
         {assigned.map((t) => (
-          <div key={t.id}><strong>{t.number} {t.name}</strong><div className="muted small">{drivers.find((u) => u.id === t.masterId)?.name ?? 'Unknown account'}</div></div>
+          <div key={t.id} className="meta page"><Icon name="train" size={24} /><div><strong>{t.number} {t.name}</strong><div className="muted small">{drivers.find((u) => u.id === t.masterId)?.name ?? 'Unknown account'}</div></div></div>
         ))}
       </section>
     </div>
