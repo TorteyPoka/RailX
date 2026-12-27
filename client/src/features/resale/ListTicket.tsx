@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../core/api';
 import { money } from '../../core/format';
 import type { MyTicket } from '../../core/types';
+import Icon from '../../ui/Icon';
+import { ErrorText, Loading, Route, toast } from '../../ui/feedback';
 
 export default function ListTicket() {
   const { id } = useParams();
@@ -22,20 +24,21 @@ export default function ListTicket() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError(null);
-    try { await api('/resale', { method: 'POST', body: { ticketId: id, askingPrice: Number(price) } }); nav('/tickets'); }
+    try { await api('/resale', { method: 'POST', body: { ticketId: id, askingPrice: Number(price) } }); toast('Ticket listed for resale'); nav('/tickets'); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
 
-  if (!ticket) return error ? <p className="error">{error}</p> : <p>Loading…</p>;
+  if (!ticket) return error ? <ErrorText>{error}</ErrorText> : <Loading cards={1} />;
   return (
     <form className="card stack narrow" onSubmit={submit}>
-      <h2>List for resale</h2>
-      <div>{ticket.from} → {ticket.to} · {ticket.train.name} · Seat {ticket.seat}</div>
+      <h1 className="title"><Icon name="swap" />List for resale</h1>
+      <Route from={ticket.from} to={ticket.to} />
+      <div>{ticket.train.name} · Seat {ticket.seat}</div>
       <label>Asking price (৳)
         <input type="number" min={1} max={ticket.originalPrice} step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />
       </label>
       <p className="muted small">Original price {money(ticket.originalPrice)}. You cannot ask more than that.</p>
-      {error && <p className="error">{error}</p>}
+      {error && <ErrorText>{error}</ErrorText>}
       <button className="btn" disabled={busy}>{busy ? 'Listing…' : 'List ticket'}</button>
     </form>
   );

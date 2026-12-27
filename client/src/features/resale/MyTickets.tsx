@@ -1,9 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../core/api';
-import { dateTime, delayText, money } from '../../core/format';
+import { dateTime, money } from '../../core/format';
 import type { MyTicket } from '../../core/types';
+import DelayBadge from '../tracking/DelayBadge';
 import AddTicket from './AddTicket';
+import Icon from '../../ui/Icon';
+import { Empty, ErrorText, Loading, Route, toast } from '../../ui/feedback';
 
 const LiveTrain = lazy(() => import('../tracking/LiveTrain'));
 
@@ -23,39 +26,44 @@ export default function MyTickets() {
   }, []);
   useEffect(load, [load]);
 
-  if (error) return <p className="error">{error}</p>;
-  if (!tickets) return <p>Loading tickets…</p>;
+  if (error) return <ErrorText>{error}</ErrorText>;
+  if (!tickets) return <Loading label="Loading tickets…" />;
   return (
     <div className="stack">
-      <h2>My tickets</h2>
-      <button className="btn" onClick={() => setAdding(!adding)}>{adding ? 'Cancel' : 'Add a ticket'}</button>
-      {adding && <AddTicket onAdded={() => { setAdding(false); load(); }} />}
-      {!tickets.length && !adding && <p className="card">No tickets yet. Add the one you hold to follow its train.</p>}
+      <div className="row between wrap">
+        <h1 className="title"><Icon name="ticket" />My tickets</h1>
+        <button className={`btn ${adding ? 'secondary' : ''}`} onClick={() => setAdding(!adding)}><Icon name={adding ? 'close' : 'plus'} />{adding ? 'Cancel' : 'Add a ticket'}</button>
+      </div>
+      {adding && <AddTicket onAdded={() => { setAdding(false); toast('Ticket saved'); load(); }} />}
+      {!tickets.length && !adding && <Empty>No tickets yet. Add the one you hold to follow its train.</Empty>}
+      <div className="grid">
       {tickets.map((t) => {
         const held = t.status === 'ACTIVE' || t.status === 'LISTED';
         return (
-          <div className={`card stack ${held ? '' : 'dim'}`} key={t.id}>
-            <div className="row between"><strong>{t.from} → {t.to}</strong><span className={`badge ${t.status === 'ACTIVE' ? 'green' : t.status === 'LISTED' ? 'amber' : 'grey'}`}>{STATUS_LABEL[t.status] ?? t.status}</span></div>
+          <div className={`card stack ticket ${held ? '' : 'dim'} ${trackingId === t.id ? 'wide' : ''}`} key={t.id}>
+            <div className="row between"><Route from={t.from} to={t.to} /><span className={`badge ${t.status === 'ACTIVE' ? 'green' : t.status === 'LISTED' ? 'amber' : 'grey'}`}>{STATUS_LABEL[t.status] ?? t.status}</span></div>
+            <div className="tear" />
             <div>{t.train.name} ({t.train.number}) · {t.seatClass} · Seat {t.seat} · <code>{t.ticketCode}</code></div>
             <div className="muted">Departs {dateTime(t.departureTime)} · {money(t.originalPrice)}</div>
             {held && t.boarding && t.arrival && (
               <div>
-                <strong>{delayText(t.delayMinutes)}</strong>
+                <DelayBadge minutes={t.delayMinutes} />
                 <div className="small">{t.boarding.passed ? 'Left' : 'Expected to leave'} {t.from}: {dateTime(t.boarding.expectedDeparture)}</div>
                 <div className="small">Expected at {t.to}: {dateTime(t.arrival.expectedArrival)}</div>
               </div>
             )}
             {held && (
               <button className="btn secondary" aria-expanded={trackingId === t.id} onClick={() => setTrackingId(trackingId === t.id ? null : t.id)}>
-                {trackingId === t.id ? 'Hide map' : 'Track train'}
+                <Icon name="pin" />{trackingId === t.id ? 'Hide map' : 'Track train'}
               </button>
             )}
-            {held && trackingId === t.id && <Suspense fallback={<p className="muted">Loading map…</p>}><LiveTrain trainId={t.train.id} /></Suspense>}
+            {held && trackingId === t.id && <Suspense fallback={<Loading label="Loading map…" cards={1} />}><LiveTrain trainId={t.train.id} /></Suspense>}
             {held && t.listingId && <Link className="btn secondary" to={`/resale/${t.listingId}`}>View my listing</Link>}
-            {t.canResell && <Link className="btn" to={`/tickets/${t.id}/list`}>Resell this ticket</Link>}
+            {t.canResell && <Link className="btn" to={`/tickets/${t.id}/list`}><Icon name="swap" />Resell this ticket</Link>}
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
