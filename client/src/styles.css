@@ -91,11 +91,19 @@ input:focus, select:focus { outline:0; border-color:var(--brand-2); box-shadow:0
 .timeline time { text-align:right; font-variant-numeric:tabular-nums; }
 .timeline .was { grid-column:2; text-align:right; font-size:.78rem; font-weight:400; color:var(--muted); text-decoration:line-through; }
 
-.hero { display:grid; gap:24px; align-items:center; }
-.hero-art { position:relative; overflow:hidden; border-radius:20px; padding:28px; color:#fff; background:linear-gradient(135deg, var(--brand), var(--brand-2)); }
-.hero-art ul { list-style:none; margin:16px 0 44px; padding:0; display:flex; flex-direction:column; gap:10px; } .hero-art li { display:flex; gap:10px; align-items:center; }
-.track { position:absolute; left:0; right:0; bottom:14px; height:4px; background:repeating-linear-gradient(90deg, rgba(255,255,255,.6) 0 14px, transparent 14px 24px); }
-.runner { position:absolute; bottom:18px; left:0; animation:drive 7s linear infinite; }
+.auth { display:grid; grid-template-rows:auto 1fr; min-height:100vh; min-height:100dvh; background:var(--card); }
+.auth-brand { display:flex; flex-direction:column; gap:20px; padding:24px clamp(20px, 5vw, 64px) 28px; color:#fff; background:linear-gradient(160deg, #0f766e, #0b4f5c); }
+.auth-pitch h1 { font-size:clamp(1.6rem, 1.1rem + 2vw, 2.7rem); letter-spacing:-.02em; text-wrap:balance; }
+/* The benefits read as stations on a line. */
+.stops { display:none; list-style:none; margin:32px 0 0; padding:0; }
+.stops li { position:relative; padding:0 0 26px 34px; font-size:1.05rem; }
+.stops li::before { content:''; position:absolute; left:0; top:.25em; width:14px; height:14px; border:3px solid #fff; border-radius:50%; background:#0f6670; z-index:1; }
+.stops li::after { content:''; position:absolute; left:9px; top:.9em; bottom:-.5em; width:2px; background:rgba(255,255,255,.45); }
+.stops li:last-child { padding-bottom:0; } .stops li:last-child::after { display:none; }
+.auth-form { width:100%; max-width:440px; margin:0 auto; padding:32px 20px; gap:18px; }
+.auth-form h2 { font-size:1.6rem; letter-spacing:-.01em; } .auth-form p { margin:6px 0 0; }
+.auth-form .btn { width:100%; min-height:50px; }
+.auth-form .auth-switch { margin:0; text-align:center; } .auth-switch .link { font-weight:600; }
 .segmented { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:14px; background:var(--bg); }
 .segmented button { display:flex; justify-content:center; align-items:center; gap:8px; min-height:40px; border:0; border-radius:10px; background:none; color:var(--muted); font:inherit; font-weight:600; cursor:pointer; transition:background .25s, color .25s; }
 .segmented button[aria-pressed="true"] { background:var(--card); color:var(--brand-text); box-shadow:var(--shadow); }
@@ -104,7 +112,11 @@ input:focus, select:focus { outline:0; border-color:var(--brand-2); box-shadow:0
 .signal.on { background:var(--brand); color:#fff; animation:ping 1.6s infinite; }
 .kv { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin:0; } .kv dt { color:var(--muted); } .kv dd { margin:0; text-align:right; }
 
-@media (min-width:860px) { .hero { grid-template-columns:1.1fr 1fr; } }
+@media (min-width:860px) {
+  .auth { grid-template:1fr / 1.1fr 1fr; }
+  .auth-brand { padding-block:36px; } .auth-pitch { margin:auto 0; } .stops { display:block; }
+  .auth-form { align-self:center; }
+}
 /* On phones the navigation moves to the bottom, within thumb reach. */
 @media (max-width:640px) {
   .top nav .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:space-around; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--line); box-shadow:var(--shadow); }
@@ -120,5 +132,4 @@ input:focus, select:focus { outline:0; border-color:var(--brand-2); box-shadow:0
 @keyframes ping { 0% { box-shadow:0 0 0 0 rgba(22,163,74,.55); } 70%, 100% { box-shadow:0 0 0 10px rgba(22,163,74,0); } }
 @keyframes bob { 50% { transform:translateY(-6px); } }
 @keyframes shimmer { to { background-position:-300% 0; } }
-@keyframes drive { from { transform:translateX(-60px); } to { transform:translateX(min(100vw, 620px)); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } .toast { opacity:1; } }

@@ -22,18 +22,23 @@ export default function Login() {
   };
 
   return (
-    <div className="hero">
-      <section className="hero-art">
-        <h1>Know where your train is</h1>
-        <ul>
-          <li><Icon name="pin" />Live position from the Train Master</li>
-          <li><Icon name="clock" />Delays and arrival times as they change</li>
-          <li><Icon name="swap" />Resell a ticket for what you paid, or less</li>
-        </ul>
-        <div className="track" /><div className="runner"><Icon name="train" size={34} /></div>
+    <div className="auth">
+      <section className="auth-brand">
+        <div className="brand"><Icon name="train" size={28} />RailX</div>
+        <div className="auth-pitch">
+          <h1>Know where your train is</h1>
+          <ul className="stops">
+            <li>Live position from the Train Master</li>
+            <li>Delays and arrival times as they change</li>
+            <li>Resell a ticket for what you paid, or less</li>
+          </ul>
+        </div>
       </section>
-      <form className="card stack narrow" onSubmit={submit}>
-        <h2>{mode === 'login' ? 'Sign in to RailX' : 'Create account'}</h2>
+      <form className="auth-form stack" onSubmit={submit}>
+        <div>
+          <h2>{mode === 'login' ? 'Sign in' : 'Create your account'}</h2>
+          <p className="muted">{mode === 'login' ? 'Use the email you registered with.' : 'Choose how you will use RailX.'}</p>
+        </div>
         {mode === 'register' && (
           <div className="segmented" role="group" aria-label="I am a">
             <button type="button" aria-pressed={role === 'passenger'} onClick={() => setRole('passenger')}><Icon name="ticket" />Passenger</button>
@@ -44,10 +49,13 @@ export default function Login() {
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} /></label>
         {error && <ErrorText>{error}</ErrorText>}
-        <button className="btn" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Register'}<Icon name="arrow" /></button>
-        <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-          {mode === 'login' ? 'New here? Register' : 'Have an account? Sign in'}
-        </button>
+        <button className="btn" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+        <p className="auth-switch muted">
+          {mode === 'login' ? 'New to RailX?' : 'Already have an account?'}{' '}
+          <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}>
+            {mode === 'login' ? 'Create an account' : 'Sign in'}
+          </button>
+        </p>
       </form>
     </div>
   );

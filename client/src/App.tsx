@@ -37,9 +37,10 @@ function Shell() {
   const home = user ? HOME[user.role] : '/';
   return (
     <>
-      <header className="top">
-        <Link to={home} className="brand"><Icon name="train" size={26} />RailX</Link>
-        {user && (
+      {/* The sign-in page carries its own branding. */}
+      {user && (
+        <header className="top">
+          <Link to={home} className="brand"><Icon name="train" size={26} />RailX</Link>
           <nav>
             <div className="tabs">
               {TABS[user.role].map(([to, label, icon]) => (
@@ -48,9 +49,9 @@ function Shell() {
             </div>
             <button className="out" onClick={() => { closeSocket(); logout(); }} aria-label="Log out"><Icon name="logout" size={20} /><span>Log out</span></button>
           </nav>
-        )}
-      </header>
-      <main className={`pad ${user ? 'signed-in' : ''}`}>
+        </header>
+      )}
+      <main className={user ? 'pad signed-in' : ''}>
         <Suspense fallback={<Loading />}>
           {/* A new key replays the entrance animation on each page. */}
           <div className="page" key={pathname}>
