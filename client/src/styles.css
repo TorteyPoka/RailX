@@ -134,6 +134,7 @@ input:focus, select:focus { outline:0; border-color:var(--brand-2); box-shadow:0
   .top nav .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:space-around; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--line); box-shadow:var(--shadow); }
   .tabs .tab { flex:1; flex-direction:column; gap:2px; font-size:.75rem; color:var(--muted); border-radius:12px; padding:6px; }
   .tabs .tab.active { background:none; color:var(--brand-text); }
+  .map-button { flex:1; margin:4px 10px; }
   .pad.signed-in { padding-bottom:96px; }
   .out span { display:none; }
 }
