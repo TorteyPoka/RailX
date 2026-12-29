@@ -6,7 +6,7 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -24,7 +24,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = data?.error?.details?.[0];
-    throw new ApiError(res.status, d ? `${data.error.message}: ${d.path} ${d.message}` : data?.error?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, d ? `${data.error.message}: ${d.path} ${d.message}` : data?.error?.message ?? `Request failed (${res.status})`, data?.error?.code);
   }
   return data as T;
 }

@@ -26,6 +26,7 @@ export const config = {
   mongoUri: process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/railx',
   jwtSecret: process.env.JWT_SECRET ?? 'test-only',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
+  googleClientId: isMissing(process.env.GOOGLE_CLIENT_ID) ? undefined : process.env.GOOGLE_CLIENT_ID,
   seedPassword: isMissing(process.env.SEED_PASSWORD) ? undefined : process.env.SEED_PASSWORD,
   demoAccounts: process.env.DEMO_ACCOUNTS === 'true',
   clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',

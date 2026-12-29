@@ -11,7 +11,11 @@ const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true, select: false },
+    /** Missing for accounts made with Google. */
+    passwordHash: { type: String, select: false },
+    googleId: { type: String, unique: true, sparse: true },
+    /** The full number is never saved. */
+    nid: { hash: { type: String, unique: true, sparse: true }, last4: String, method: String, verifiedAt: Date },
     role: { type: String, enum: ROLES, default: 'passenger' },
   },
   { timestamps: { createdAt: true, updatedAt: false } },

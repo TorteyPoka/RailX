@@ -44,6 +44,20 @@ npm run dev                 # http://localhost:5173 (proxies /api and /socket.io
 
 The first start loads the trains and demo accounts without deleting anything. The service sleeps after 15 idle minutes and takes about a minute to wake, so open it shortly before a demo.
 
+## Turn on Google sign-in
+The Google button stays hidden until a client ID is set.
+1. In [Google Cloud Console](https://console.cloud.google.com/auth/clients), create a client of type **Web application**.
+2. Under **Authorized JavaScript origins**, add your site's address with no path (such as `https://railx-gsms.onrender.com`). For local work add `http://localhost` and `http://localhost:5173`.
+3. Under **Audience**, publish the app. Until then only the test users you list can sign in.
+4. Set the client ID as `GOOGLE_CLIENT_ID` in `server/.env`, or under **Environment** on Render. RailX needs no client secret.
+
+Someone who already has a RailX password enters it once to connect Google.
+
+## NID check (mock)
+A passenger verifies an NID before adding, reselling or buying a ticket. Real checks: 10, 13 or 17 digits, a valid date of birth, and one account per NID.
+**The confirmation itself is simulated**, because the Election Commission only confirms NIDs for organisations it has an agreement with. The place to connect it is `confirmWithAuthority` in `server/src/modules/auth/nid.ts`.
+A number ending in `0000` is refused, to show a failed check. Use made-up numbers. Only the last 4 digits and a keyed hash (made with `JWT_SECRET`) are saved.
+
 ## Who does what
 - **Train Master:** keeps the Location page open on board. That phone's position is the train's position.
 - **Passenger:** tracks any train, adds a ticket they hold to see its times, and resells it for no more than they paid.
@@ -83,7 +97,7 @@ Any failure triggers compensation (ticket back to `LISTED`, listing back to `ACT
 For production, wrap steps 3–4 in a MongoDB transaction.
 
 ## Known limitations (read before relying on this)
-- **Tickets are not checked with the railway**, and there is no NID verification. A seat on one run can be registered only once.
+- **Tickets are not checked with the railway**, and NID confirmation is simulated. A seat on one run can be registered only once.
 - **Payment is simulated.** No money moves.
 - **Web GPS cannot run in the background.** The Train Master must keep the page open and the screen on.
 - Station positions come from OpenStreetMap data and are missing for 33 of 231 stations. A train with no position near its route is timed from the timetable.

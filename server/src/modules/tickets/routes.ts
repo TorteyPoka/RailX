@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
-import { authenticate, requireRole, wrap } from '../../middleware/auth';
+import { authenticate, requireNid, requireRole, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { ResaleListing, SEAT_HOLDING_STATUS, Ticket, Train } from '../../models';
 import { runState } from '../trains/progress';
@@ -79,7 +79,7 @@ ticketsRouter.get('/mine', wrap(async (req, res) => {
 }));
 
 /** A passenger records a ticket they already hold. It is not checked with the railway. */
-ticketsRouter.post('/', requireRole('passenger'), wrap(async (req, res) => {
+ticketsRouter.post('/', requireRole('passenger'), requireNid, wrap(async (req, res) => {
   const b = z.object({
     trainId: z.string(),
     from: z.string().min(1),
@@ -129,7 +129,7 @@ resaleRouter.get('/:id', wrap(async (req, res) => {
   res.json({ listing: toCard(l, req.user!.id) });
 }));
 
-resaleRouter.post('/', requireRole('passenger'), wrap(async (req, res) => {
+resaleRouter.post('/', requireRole('passenger'), requireNid, wrap(async (req, res) => {
   const body = z.object({ ticketId: z.string(), askingPrice: z.number().positive() }).parse(req.body);
   const me = req.user!.id;
   const ticket: any = await Ticket.findOne({ _id: oid(body.ticketId), owner: me }).populate('train', TRAIN_FIELDS).lean();
@@ -165,7 +165,7 @@ resaleRouter.delete('/:id', requireRole('passenger'), wrap(async (req, res) => {
   res.status(204).end();
 }));
 
-resaleRouter.post('/:id/purchase', requireRole('passenger'), wrap(async (req, res) => {
+resaleRouter.post('/:id/purchase', requireRole('passenger'), requireNid, wrap(async (req, res) => {
   const buyerId = req.user!.id;
   const id = oid(req.params.id);
   const existing = await ResaleListing.findById(id).lean();

@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { config } from './config';
 import { createApp } from './app';
 import { ensureDemoAccounts, syncTrains } from './demo';
-import { Ticket } from './models';
+import { Ticket, User } from './models';
 import { initSocket } from './socket';
 
 async function main() {
@@ -15,7 +15,7 @@ async function main() {
     console.error((err as Error).message);
     process.exit(1);
   }
-  await Ticket.init(); // Builds the index that stops a seat being sold twice.
+  await Promise.all([Ticket.init(), User.init()]); // Builds the indexes that stop a seat being sold twice or an NID being reused.
   console.log(`${await syncTrains()} trains loaded from the timetable`);
   if (config.demoAccounts) {
     if (!config.seedPassword) throw new Error('DEMO_ACCOUNTS needs SEED_PASSWORD');

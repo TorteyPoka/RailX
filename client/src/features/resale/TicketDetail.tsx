@@ -5,6 +5,7 @@ import { useAuth } from '../../core/auth';
 import { money } from '../../core/format';
 import type { ListingCard } from '../../core/types';
 import DelayBadge from '../tracking/DelayBadge';
+import NidGate from '../auth/NidGate';
 import TicketFace from './TicketFace';
 import Icon from '../../ui/Icon';
 import { ErrorText, Loading, toast } from '../../ui/feedback';
@@ -40,7 +41,7 @@ export default function TicketDetail() {
         {listing.boarding && <div><DelayBadge minutes={listing.delayMinutes} /></div>}
         <Link className="link" to={`/?train=${listing.ticket.train.id}`}><Icon name="pin" />See where the train is</Link>
       </div>
-      <div className="card stack">
+      <NidGate when={canBuy}><div className="card stack">
         {listing.status === 'ACTIVE' && !stations.length && <p className="error">The train has passed every station where this ticket could be used.</p>}
         {listing.status !== 'ACTIVE' && <p className="error">This listing is {listing.status.toLowerCase()}.</p>}
         {canBuy && (
@@ -60,7 +61,7 @@ export default function TicketDetail() {
           <button className="btn danger" disabled={busy} onClick={() => act(() => api(`/resale/${listing.id}`, { method: 'DELETE' }), '/tickets', 'Listing withdrawn')}>Withdraw listing</button>
         )}
         {error && <ErrorText>{error}</ErrorText>}
-      </div>
+      </div></NidGate>
     </div>
   );
 }

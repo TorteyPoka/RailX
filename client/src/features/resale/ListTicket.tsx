@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../core/api';
 import { day, money } from '../../core/format';
 import type { MyTicket } from '../../core/types';
+import NidGate from '../auth/NidGate';
 import { ErrorText, Loading, Route, toast } from '../../ui/feedback';
 
 export default function ListTicket() {
@@ -29,7 +30,7 @@ export default function ListTicket() {
 
   if (!ticket) return error ? <ErrorText>{error}</ErrorText> : <Loading cards={1} />;
   return (
-    <form className="card stack narrow" onSubmit={submit}>
+    <NidGate><form className="card stack narrow" onSubmit={submit}>
       <div><h1>List for resale</h1><p className="muted lead">{ticket.train.name}, {day(ticket.departureTime)}, seat {ticket.seat}</p></div>
       <Route from={ticket.from} to={ticket.to} />
       <label>Asking price (৳)
@@ -38,6 +39,6 @@ export default function ListTicket() {
       <p className="muted small">Original price {money(ticket.originalPrice)}. You cannot ask more than that.</p>
       {error && <ErrorText>{error}</ErrorText>}
       <button className="btn" disabled={busy}>{busy ? 'Listing…' : 'List ticket'}</button>
-    </form>
+    </form></NidGate>
   );
 }

@@ -19,8 +19,10 @@ services:
         value: ""
       - key: DEMO_ACCOUNTS
         value: "true"
-      # Render asks for these two when the service is created.
+      # Render asks for these three when the service is created.
       - key: MONGODB_URI
         sync: false
       - key: SEED_PASSWORD
+        sync: false
+      - key: GOOGLE_CLIENT_ID
         sync: false

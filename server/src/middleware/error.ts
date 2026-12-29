@@ -2,7 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -15,7 +15,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       error: { message: 'Validation failed', details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) },
     });
   }
-  if (err instanceof HttpError) return res.status(err.status).json({ error: { message: err.message } });
+  if (err instanceof HttpError) return res.status(err.status).json({ error: { message: err.message, code: err.code } });
   if (err?.name === 'CastError') return res.status(400).json({ error: { message: 'Invalid id' } });
   if (err?.code === 11000) return res.status(409).json({ error: { message: 'Duplicate value' } });
   console.error(err);

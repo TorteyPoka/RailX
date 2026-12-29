@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../core/api';
 import type { MyTicket } from '../../core/types';
 import DelayBadge from '../tracking/DelayBadge';
+import NidGate from '../auth/NidGate';
 import AddTicket from './AddTicket';
 import TicketFace from './TicketFace';
 import Icon from '../../ui/Icon';
@@ -33,7 +34,7 @@ export default function MyTickets() {
       <PageHead title="My tickets" action={
         <button className={`btn ${adding ? 'secondary' : ''}`} onClick={() => setAdding(!adding)}><Icon name={adding ? 'close' : 'plus'} />{adding ? 'Cancel' : 'Add a ticket'}</button>
       }>Follow your train, or resell a ticket you cannot use.</PageHead>
-      {adding && <AddTicket onAdded={() => { setAdding(false); toast('Ticket saved'); load(); }} />}
+      {adding && <NidGate><AddTicket onAdded={() => { setAdding(false); toast('Ticket saved'); load(); }} /></NidGate>}
       {!tickets.length && !adding && <Empty>No tickets yet. Add the one you hold to follow its train.</Empty>}
       <div className="grid">
       {tickets.map((t) => {

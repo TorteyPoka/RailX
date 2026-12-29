@@ -115,6 +115,8 @@ input:focus, select:focus { outline:0; border-color:var(--brand-2); box-shadow:0
 .auth-form h2 { font-size:1.6rem; letter-spacing:-.01em; } .auth-form p { margin:6px 0 0; }
 .auth-form .btn { width:100%; min-height:50px; }
 .auth-form .auth-switch { margin:0; text-align:center; } .auth-switch .link { font-weight:600; }
+.google { min-height:44px; display:flex; justify-content:center; color-scheme:light; }
+.or { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.85rem; } .or::before, .or::after { content:''; flex:1; height:1px; background:var(--line); }
 .segmented { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:14px; background:var(--bg); }
 .segmented button { display:flex; justify-content:center; align-items:center; gap:8px; min-height:40px; border:0; border-radius:10px; background:none; color:var(--muted); font:inherit; font-weight:600; cursor:pointer; transition:background .25s, color .25s; }
 .segmented button[aria-pressed="true"] { background:var(--card); color:var(--brand-text); box-shadow:var(--shadow); }
