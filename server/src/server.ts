@@ -4,6 +4,7 @@ import { config } from './config';
 import { createApp } from './app';
 import { ensureDemoAccounts, syncTrains } from './demo';
 import { Ticket, User } from './models';
+import { authSettings } from './supabase';
 import { initSocket } from './socket';
 
 async function main() {
@@ -15,7 +16,10 @@ async function main() {
     console.error((err as Error).message);
     process.exit(1);
   }
-  await Promise.all([Ticket.init(), User.init()]); // Builds the indexes that stop a seat being sold twice or an NID being reused.
+  if ((await authSettings()).mailer_autoconfirm) {
+    throw new Error('Turn on "Confirm email" in Supabase (Authentication > Sign In / Providers > Email). Without it anyone can sign up with an email they do not own.');
+  }
+  await Promise.all([Ticket.init(), User.init()]); // Builds the indexes that stop a seat being sold twice or an NID, username or phone being reused.
   console.log(`${await syncTrains()} trains loaded from the timetable`);
   if (config.demoAccounts) {
     if (!config.seedPassword) throw new Error('DEMO_ACCOUNTS needs SEED_PASSWORD');

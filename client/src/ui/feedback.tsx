@@ -3,6 +3,7 @@ import Icon from './Icon';
 
 /** A short confirmation that survives page changes and removes itself. */
 export function toast(message: string) {
+  document.querySelectorAll('.toast').forEach((old) => old.remove());
   const el = document.createElement('div');
   el.className = 'toast';
   el.setAttribute('role', 'status');

@@ -1,5 +1,9 @@
 export type Role = 'passenger' | 'driver' | 'admin';
-export interface User { id: string; name: string; email: string; role: Role; nidLast4: string | null }
+export interface User {
+  id: string; name: string; email: string; role: Role;
+  username: string | null; phone: string | null; phoneVerified: boolean; nidLast4: string | null;
+  twoStep: 'totp' | 'phone' | 'email' | null; twoStepEmail: string | null;
+}
 export type LocationState = 'LIVE' | 'STALE' | 'UNAVAILABLE';
 export interface LocationInfo {
   state: LocationState; lat: number | null; lng: number | null; speed: number | null;

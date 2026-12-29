@@ -1,9 +1,16 @@
+import { generateKeyPairSync } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { createApp } from '../src/app';
-import { confirmWithAuthority, nidHash, nidSchema } from '../src/modules/auth/nid';
+import { User } from '../src/models';
+import { confirmWithAuthority, matchesBirthYear, nidFields, nidHash } from '../src/modules/auth/nid';
+import { normalisePhone } from '../src/modules/auth/phone';
+import { hasFirstStep, needsSecondStep } from '../src/modules/auth/session';
+import { suggestUsername, usernameSchema } from '../src/modules/auth/username';
 
-const app = createApp();
+const nidSchema = z.object(nidFields).superRefine(matchesBirthYear);
 const valid = (nid: string, dateOfBirth = '1998-04-12') => nidSchema.safeParse({ nid, dateOfBirth }).success;
 
 describe('NID', () => {
@@ -24,12 +31,63 @@ describe('NID', () => {
     expect(await confirmWithAuthority({ nid: '1234567891', dateOfBirth: '1998-04-12' })).toBe(true);
     expect(await confirmWithAuthority({ nid: '1234560000', dateOfBirth: '1998-04-12' })).toBe(false);
   });
-  it('needs a signed-in user', async () => expect((await request(app).post('/api/auth/nid').send({})).status).toBe(401));
 });
 
-describe('Google sign-in without a client ID', () => {
-  it('tells the browser to hide the button', async () =>
-    expect((await request(app).get('/api/auth/config')).body).toEqual({ googleClientId: null }));
-  it('refuses credentials', async () =>
-    expect((await request(app).post('/api/auth/google').send({ credential: 'x' })).status).toBe(503));
+describe('usernames and phone numbers', () => {
+  it('writes every form of a Bangladesh mobile number the same way', () => {
+    for (const phone of ['01712345678', '+8801712345678', '8801712345678', '01712-345 678']) expect(normalisePhone(phone)).toBe('+8801712345678');
+  });
+  it('rejects other numbers', () => {
+    for (const phone of ['0171234567', '01212345678', '+14155552671', 'karim1234']) expect(normalisePhone(phone)).toBeNull();
+  });
+  it('suggests valid usernames, also for names without Latin letters', () => {
+    for (const name of ['Karim Uddin', 'করিম', 'A', 'Abdullah Al Mamun Chowdhury']) expect(usernameSchema.safeParse(suggestUsername(name)).success).toBe(true);
+  });
+  it('refuses usernames that look like an email or a phone number', () => {
+    for (const name of ['a@b.com', '01712345678', 'ab', 'has space']) expect(usernameSchema.safeParse(name).success).toBe(false);
+  });
+});
+
+describe('2-step sign-in', () => {
+  const claims = (session_id: string, method = 'password') => ({ sub: 'a', session_id, amr: [{ method }] });
+  it('is needed until this very session has passed it', () => {
+    expect(needsSecondStep({}, claims('s1'))).toBe(false);
+    expect(needsSecondStep({ twoStep: { method: 'email', sessions: ['s1'] } }, claims('s1'))).toBe(false);
+    expect(needsSecondStep({ twoStep: { method: 'email', sessions: ['s1'] } }, claims('s2'))).toBe(true);
+    expect(needsSecondStep({ twoStep: { method: 'totp' } }, claims('s1'))).toBe(true);
+  });
+  it('does not take an email link or text message as the first step', () => {
+    expect(hasFirstStep(claims('s1'))).toBe(true);
+    expect(hasFirstStep(claims('s1', 'oauth'))).toBe(true);
+    expect(hasFirstStep(claims('s1', 'otp'))).toBe(false);
+  });
+});
+
+describe('Supabase tokens', () => {
+  const app = createApp();
+  const pair = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const ours = pair();
+  const token = (over: jwt.SignOptions = {}, key = ours.privateKey) =>
+    jwt.sign({ sub: 'auth-id', session_id: 's1', email: 'a@b.com' }, key.export({ type: 'pkcs8', format: 'pem' }), {
+      algorithm: 'ES256', keyid: 'k1', audience: 'authenticated', issuer: '/auth/v1', expiresIn: '1h', ...over,
+    });
+  const me = (value: string) => request(app).get('/api/auth/me').set('Authorization', `Bearer ${value}`);
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ keys: [{ ...ours.publicKey.export({ format: 'jwk' }), kid: 'k1' }] })));
+    vi.spyOn(User, 'findOne').mockReturnValue({ lean: async () => null } as any);
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('asks a new person for their details', async () => expect((await me(token())).body).toEqual({ step: 'profile' }));
+  it('refuses forged, expired and foreign tokens', async () => {
+    const bad = [token({}, pair().privateKey), token({ expiresIn: -60 }), token({ audience: 'anon' }), token({ issuer: 'https://other' }), token({ keyid: 'k2' }), 'junk',
+      jwt.sign({ sub: 'auth-id' }, ours.publicKey.export({ type: 'spki', format: 'pem' }) as string, { algorithm: 'HS256', keyid: 'k1', audience: 'authenticated', issuer: '/auth/v1' } as jwt.SignOptions)];
+    for (const value of bad) expect((await me(value)).status).toBe(401);
+  });
+  it('keeps an unfinished account out of the app', async () => {
+    const res = await request(app).get('/api/trains').set('Authorization', `Bearer ${token()}`);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('PROFILE_REQUIRED');
+  });
 });

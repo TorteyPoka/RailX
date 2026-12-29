@@ -1,16 +1,29 @@
 # RailX API
 
-All endpoints are under `/api`. Auth: `Authorization: Bearer <jwt>`. Errors: `{ "error": { "message": "...", "code"?: "...", "details"?: [...] } }`.
+All endpoints are under `/api`. Auth: `Authorization: Bearer <Supabase access token>`. Errors: `{ "error": { "message": "...", "code"?: "...", "details"?: [...] } }`.
 
 ## Auth
 | Method | Path | Notes |
 |---|---|---|
-| POST | /auth/register | `{name,email,password(>=8)}` → `role` is `passenger` (default) or `driver` |
-| POST | /auth/login | `{email,password}` → `{token,user}` |
-| GET | /auth/config | `{googleClientId}`, null when Google sign-in is off |
-| POST | /auth/google | `{credential,role?,password?}` → `{token,user}`. 409 `ROLE_REQUIRED` for a new account without a role, 409 `PASSWORD_REQUIRED` to connect an existing password account |
-| POST | /auth/nid | passenger, `{nid,dateOfBirth}` → `{user}` with `nidLast4`. Mock confirmation; 409 if the NID is on another account, 422 if refused |
-| GET | /auth/me | current user |
+| GET | /auth/config | Supabase address and publishable key, and whether Google, phone codes and second-email codes are on |
+| POST | /auth/login | `{identifier,password}` with a username or verified phone → Supabase session. Email sign-in goes to Supabase directly. 429 after 10 failures in 15 minutes |
+| GET | /auth/me | `{step:null,user}`, or the missing step: `{step:'profile'}` or `{step:'two-step',method,sentTo}` |
+| POST | /auth/profile | finishes sign-up: `{name,phone,nid,dateOfBirth,role}`; `role` is `passenger` (default) or `driver`. 409 if the NID is on another account, 422 if refused |
+| POST | /auth/two-step/send | sends the sign-in code for `phone` or `email` |
+| POST | /auth/two-step/verify | `{code}`; for `totp`, first verify the code with Supabase |
+
+Everything below returns 403 `PROFILE_REQUIRED` or `TWO_STEP_REQUIRED` until those steps are done.
+
+## Account
+| Method | Path | Notes |
+|---|---|---|
+| PUT | /account/username | `{username}`; 409 if taken |
+| POST | /account/phone | `{phone}`; texts a code (204), or returns `{user}` when already confirmed |
+| POST | /account/phone/verify | `{phone,code}` |
+| PUT | /account/two-step | `{method:'totp'|'phone'}` turns it on |
+| POST | /account/two-step/email | `{email}`; sends a code to a second email |
+| POST | /account/two-step/email/verify | `{code}` turns it on |
+| DELETE | /account/two-step | turns it off |
 
 ## Trains / tracking
 | Method | Path | Notes |
@@ -22,8 +35,6 @@ All endpoints are under `/api`. Auth: `Authorization: Bearer <jwt>`. Errors: `{ 
 Socket.IO: connect with `auth: { token }`, emit `train:join` / `train:leave` with a train id. `train:location` `{trainId}` means the train moved; fetch `/trains/:id` again.
 
 ## Tickets and resale
-Adding, listing and buying return 403 `NID_REQUIRED` until the passenger's NID is verified.
-
 | Method | Path | Notes |
 |---|---|---|
 | GET | /tickets/mine | own tickets with status (`EXPIRED` once the train reaches `to`), delay and expected times |

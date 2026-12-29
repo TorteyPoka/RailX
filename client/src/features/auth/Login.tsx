@@ -1,84 +1,87 @@
-import { FormEvent, useCallback, useState } from 'react';
-import { ApiError } from '../../core/api';
+import { useState } from 'react';
 import { useAuth } from '../../core/auth';
-import GoogleButton from './GoogleButton';
-import Icon from '../../ui/Icon';
-import { ErrorText } from '../../ui/feedback';
+import { check, linkError, supabase } from '../../core/supabase';
+import { ErrorText, toast } from '../../ui/feedback';
+import { useTask } from '../../ui/useTask';
+import AuthLayout from './AuthLayout';
+
+type Mode = 'login' | 'register' | 'forgot' | 'sent';
+const TITLES: Record<Mode, string> = { login: 'Sign in', register: 'Create your account', forgot: 'Reset your password', sent: 'Check your email' };
 
 export default function Login() {
-  const { login, register, google } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState<'passenger' | 'driver'>('passenger');
-  const [email, setEmail] = useState('');
+  const { config, login } = useAuth();
+  const [mode, setMode] = useState<Mode>('login');
+  const [resetting, setResetting] = useState(false);
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, error, setError, run, onSubmit } = useTask();
+  const go = (next: Mode) => { setMode(next); setError(null); };
+  const email = identifier.trim();
 
-  // Set when Google has confirmed the person but RailX still needs one answer from them.
-  const [pending, setPending] = useState<{ credential: string; need: 'role' | 'password' } | null>(null);
+  const submit = onSubmit(async () => {
+    if (mode === 'login') {
+      return login(identifier, password).catch((e) => {
+        if (e.code === 'email_not_confirmed') { setResetting(false); setMode('sent'); } else throw e;
+      });
+    }
+    const { auth } = await supabase();
+    if (mode === 'register') check(await auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } }));
+    else check(await auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset` }));
+    setResetting(mode === 'forgot');
+    setMode('sent');
+  });
+  const resend = () => run(async () => {
+    const { auth } = await supabase();
+    check(resetting
+      ? await auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset` })
+      : await auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin } }));
+    toast('Email sent again');
+  });
+  const google = () => run(async () => {
+    const { auth } = await supabase();
+    check(await auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }));
+  });
 
-  const withGoogle = useCallback(async (credential: string, answer: { role?: 'passenger' | 'driver'; password?: string }) => {
-    setBusy(true); setError(null);
-    try { await google({ credential, ...answer }); }
-    catch (err) {
-      const code = err instanceof ApiError ? err.code : undefined;
-      if (code === 'ROLE_REQUIRED') setPending({ credential, need: 'role' });
-      else if (code === 'PASSWORD_REQUIRED') { setPassword(''); setPending({ credential, need: 'password' }); }
-      else setError((err as Error).message);
-    } finally { setBusy(false); }
-  }, [google]);
-  const onCredential = useCallback((credential: string) => withGoogle(credential, mode === 'register' ? { role } : {}), [withGoogle, mode, role]);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (pending) return withGoogle(pending.credential, pending.need === 'role' ? { role } : { password });
-    setBusy(true); setError(null);
-    try { mode === 'login' ? await login(email, password) : await register(name, email, password, role); }
-    catch (err) { setError((err as Error).message); }
-    finally { setBusy(false); }
-  };
+  const intro = {
+    login: 'Use your email, username or verified phone number.',
+    register: 'We will email you a link to confirm it is yours.',
+    forgot: 'Enter the email you signed up with.',
+    sent: resetting
+      ? `If ${email} has an account, it will get a link to set a new password.`
+      : `Open the link we sent to ${email} to go on. If you already have an account, sign in instead.`,
+  }[mode];
 
   return (
-    <div className="auth">
-      <section className="auth-brand">
-        <div className="brand"><Icon name="train" size={28} />RailX</div>
-        <div className="auth-pitch">
-          <h1>Know where your train is</h1>
-          <ul className="stops">
-            <li>Live position from the Train Master</li>
-            <li>Delays and arrival times as they change</li>
-            <li>Resell a ticket for what you paid, or less</li>
-          </ul>
-        </div>
-      </section>
-      <form className="auth-form stack" onSubmit={submit}>
-        <div>
-          <h2>{pending ? 'One more step' : mode === 'login' ? 'Sign in' : 'Create your account'}</h2>
-          <p className="muted">
-            {pending?.need === 'password' ? 'This email already has a RailX password. Enter it once to connect Google.'
-              : pending || mode === 'register' ? 'Choose how you will use RailX.' : 'Use the email you registered with.'}
-          </p>
-        </div>
-        {(pending ? pending.need === 'role' : mode === 'register') && (
-          <div className="segmented" role="group" aria-label="I am a">
-            <button type="button" aria-pressed={role === 'passenger'} onClick={() => setRole('passenger')}><Icon name="ticket" />Passenger</button>
-            <button type="button" aria-pressed={role === 'driver'} onClick={() => setRole('driver')}><Icon name="train" />Train Master</button>
-          </div>
-        )}
-        {!pending && <GoogleButton onCredential={onCredential} />}
-        {!pending && mode === 'register' && <label>Name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required minLength={2} /></label>}
-        {!pending && <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>}
-        {pending?.need !== 'role' && <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} /></label>}
-        {error && <ErrorText>{error}</ErrorText>}
-        <button className="btn" disabled={busy}>{busy ? 'Please wait…' : pending ? 'Continue' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
-        <p className="auth-switch muted">
-          {pending ? 'Not you?' : mode === 'login' ? 'New to RailX?' : 'Already have an account?'}{' '}
-          <button type="button" className="link" onClick={() => { if (pending) setPending(null); else setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}>
-            {pending ? 'Go back' : mode === 'login' ? 'Create an account' : 'Sign in'}
-          </button>
-        </p>
-      </form>
-    </div>
+    <AuthLayout title={TITLES[mode]} intro={intro}>
+      {linkError && !error && mode === 'login' && <ErrorText>{`${linkError}. Ask for a new one.`}</ErrorText>}
+      {mode === 'sent' ? (
+        <>
+          <p className="muted small">It can take a minute. Check your spam folder too.</p>
+          {error && <ErrorText>{error}</ErrorText>}
+          <button type="button" className="btn secondary" disabled={busy} onClick={resend}>Send it again</button>
+        </>
+      ) : (
+        <form className="stack" onSubmit={submit}>
+          {config?.google && mode !== 'forgot' && (
+            <><button type="button" className="btn secondary" disabled={busy} onClick={google}>Continue with Google</button><div className="or">or</div></>
+          )}
+          {mode === 'login'
+            ? <label>Email, username or phone<input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoCapitalize="none" required /></label>
+            : <label>Email<input type="email" value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="email" required /></label>}
+          {mode !== 'forgot' && (
+            <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} maxLength={72} /></label>
+          )}
+          {error && <ErrorText>{error}</ErrorText>}
+          <button className="btn" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Continue' : 'Email me a link'}</button>
+          {mode === 'login' && <button type="button" className="link center" onClick={() => go('forgot')}>Forgot your password?</button>}
+        </form>
+      )}
+      <p className="auth-switch muted">
+        {mode === 'login' ? 'New to RailX?' : mode === 'register' ? 'Already have an account?' : ''}{' '}
+        <button type="button" className="link" onClick={() => go(mode === 'login' ? 'register' : 'login')}>
+          {mode === 'login' ? 'Create an account' : mode === 'register' ? 'Sign in' : 'Back to sign in'}
+        </button>
+      </p>
+    </AuthLayout>
   );
 }

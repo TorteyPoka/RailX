@@ -11,15 +11,27 @@ const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    /** Missing for accounts made with Google. */
-    passwordHash: { type: String, select: false },
-    googleId: { type: String, unique: true, sparse: true },
+    /** The Supabase account that signs in as this user. Missing on accounts from before Supabase until their owner returns. */
+    authId: { type: String, unique: true, sparse: true },
+    username: { type: String, unique: true, sparse: true, lowercase: true },
+    phone: String,
+    phoneVerified: { type: Boolean, default: false },
+    /** `sessions` holds the Supabase sessions that have passed the second step. */
+    twoStep: { method: { type: String, enum: ['totp', 'phone', 'email'] }, email: String, sessions: { type: [String], default: undefined } },
+    /** The latest code sent to a second email. */
+    code: {
+      type: new Schema({ hash: String, purpose: String, email: String, tries: Number, sentAt: Date, expiresAt: Date }, { _id: false }),
+      select: false,
+    },
     /** The full number is never saved. */
     nid: { hash: { type: String, unique: true, sparse: true }, last4: String, method: String, verifiedAt: Date },
     role: { type: String, enum: ROLES, default: 'passenger' },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
+
+// Anyone may type a number, but only one account can prove it is theirs and sign in with it.
+userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phoneVerified: true } });
 
 const stationSchema = new Schema(
   { name: { type: String, required: true }, lat: Number, lng: Number },

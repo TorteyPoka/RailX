@@ -1,20 +1,20 @@
-const BASE: string = import.meta.env.VITE_API_URL ?? '';
-const TOKEN_KEY = 'railx_token';
+import { apiBase } from './base';
+import { supabase } from './supabase';
 
-export const apiBase = BASE;
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+/** The current access token, renewed first if it is about to expire. */
+export const getToken = async () => (await (await supabase()).auth.getSession()).data.session?.access_token ?? null;
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const token = await getToken();
   let res: Response;
   try {
-    res = await fetch(`${BASE}/api${path}`, {
+    res = await fetch(`${apiBase}/api${path}`, {
       method: opts.method ?? 'GET',
-      headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
