@@ -10,13 +10,16 @@ export default function LiveTrain({ trainId }: { trainId: string }) {
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <Loading label="Loading map…" cards={1} />;
   const { train, location, run, route } = data;
   return (
-    <>
-      <LocationBadge info={location} />
-      <TrainMap train={train} location={location} route={route} />
-      {!connected && <p className="muted small">Connection lost. Reconnecting…</p>}
+    <div className="live">
+      <div className="stack">
+        <div className="row between wrap"><h2>{train.name} <span className="muted">{train.number}</span></h2><LocationBadge info={location} /></div>
+        <TrainMap train={train} location={location} route={route} />
+        {!connected && <p className="muted small">Connection lost. Reconnecting…</p>}
+      </div>
       {run && (
-        <>
-          <div className="row wrap"><DelayBadge minutes={run.delayMinutes} /><span className="muted small">Run starting {dateTime(run.stops[0].scheduledDeparture)}</span></div>
+        <div className="stack">
+          <div className="row between wrap"><h2>Stations</h2><DelayBadge minutes={run.delayMinutes} /></div>
+          <p className="muted small">Run starting {dateTime(run.stops[0].scheduledDeparture)}</p>
           <ol className="timeline">
             {run.stops.map((s, i) => {
               const planned = clock(i ? s.scheduledArrival : s.scheduledDeparture);
@@ -31,8 +34,8 @@ export default function LiveTrain({ trainId }: { trainId: string }) {
               );
             })}
           </ol>
-        </>
+        </div>
       )}
-    </>
+    </div>
   );
 }

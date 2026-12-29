@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../core/api';
 import { useAuth } from '../../core/auth';
-import { dateTime, money } from '../../core/format';
+import { money } from '../../core/format';
 import type { ListingCard } from '../../core/types';
 import DelayBadge from '../tracking/DelayBadge';
+import TicketFace from './TicketFace';
 import Icon from '../../ui/Icon';
-import { ErrorText, Loading, Route, toast } from '../../ui/feedback';
+import { ErrorText, Loading, toast } from '../../ui/feedback';
 
 export default function TicketDetail() {
   const { id } = useParams();
@@ -35,10 +36,8 @@ export default function TicketDetail() {
   return (
     <div className="stack medium">
       <div className="card stack ticket wide">
-        <div className="row between"><Route from={listing.ticket.from} to={listing.ticket.to} /><span className="price">{money(listing.askingPrice)}</span></div>
-        <div>{listing.ticket.train.name} ({listing.ticket.train.number}) · {listing.ticket.seatClass} · Seat {listing.ticket.seat}</div>
-        <div className="muted">Departs {dateTime(listing.ticket.departureTime)} · original price {money(listing.ticket.originalPrice)}</div>
-        {listing.boarding && <DelayBadge minutes={listing.delayMinutes} />}
+        <TicketFace ticket={listing.ticket} aside={<span className="price">{money(listing.askingPrice)}</span>} extra={[['Seller', listing.sellerName]]} />
+        {listing.boarding && <div><DelayBadge minutes={listing.delayMinutes} /></div>}
         <Link className="link" to={`/?train=${listing.ticket.train.id}`}><Icon name="pin" />See where the train is</Link>
       </div>
       <div className="card stack">
@@ -51,9 +50,9 @@ export default function TicketDetail() {
                 {stations.map((s) => <option key={s}>{s}</option>)}
               </select>
             </label>
-            <p className="muted small">Payment is <b>simulated</b>. No real money moves.</p>
+            <p className="muted small">Payment is simulated. No real money moves.</p>
             <button className="btn" disabled={busy} onClick={() => act(() => api(`/resale/${listing.id}/purchase`, { method: 'POST', body: { station: boardAt } }), '/tickets', 'Ticket bought')}>
-              <Icon name="check" />{busy ? 'Processing…' : `Buy for ${money(listing.askingPrice)}`}
+              {busy ? 'Processing…' : `Buy for ${money(listing.askingPrice)}`}
             </button>
           </>
         )}
