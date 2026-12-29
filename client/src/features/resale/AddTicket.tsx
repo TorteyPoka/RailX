@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../../core/api';
+import { SEAT_CLASSES } from '../../core/format';
 import type { TrainSummary } from '../../core/types';
 import { trainLabel } from '../tracking/trainList';
-import Icon from '../../ui/Icon';
 import { ErrorText } from '../../ui/feedback';
 
 const bangladeshToday = () => new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 10);
@@ -39,6 +39,7 @@ export default function AddTicket({ onAdded }: { onAdded: () => void }) {
 
   return (
     <form className="card fields page" onSubmit={submit}>
+      <h2 className="full">Add a ticket</h2>
       <label className="full">Train
         <select value={trainId} onChange={(e) => pickTrain(e.target.value)} required>
           <option value="">Choose a train…</option>
@@ -58,13 +59,13 @@ export default function AddTicket({ onAdded }: { onAdded: () => void }) {
       <label>Journey date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
       <label>Class
         <select value={seatClass} onChange={(e) => setSeatClass(e.target.value)}>
-          {['S_CHAIR', 'SNIGDHA', 'AC_CHAIR', 'AC_SEAT', 'AC_BERTH', 'F_SEAT', 'SHOVAN'].map((c) => <option key={c}>{c}</option>)}
+          {Object.entries(SEAT_CLASSES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
       </label>
       <label>Seat<input value={seat} onChange={(e) => setSeat(e.target.value)} placeholder="e.g. KA-12" required /></label>
       <label>Price you paid (৳)<input type="number" min={1} value={price} onChange={(e) => setPrice(e.target.value)} required /></label>
       {error && <div className="full"><ErrorText>{error}</ErrorText></div>}
-      <button className="btn full" disabled={busy}><Icon name="check" />{busy ? 'Saving…' : 'Save ticket'}</button>
+      <button className="btn full" disabled={busy}>{busy ? 'Saving…' : 'Save ticket'}</button>
     </form>
   );
 }

@@ -12,7 +12,7 @@ export default function DriverTracker() {
   const [trains, setTrains] = useState<TrainSummary[] | null>(null);
   const [trainId, setTrainId] = useState('');
   const [tracking, setTracking] = useState(false);
-  const [status, setStatus] = useState('Idle');
+  const [status, setStatus] = useState('Press start when you are on board');
   const [error, setError] = useState<string | null>(null);
   const [lastSent, setLastSent] = useState<number | null>(null);
   const [sendFailing, setSendFailing] = useState(false);
@@ -75,19 +75,21 @@ export default function DriverTracker() {
 
   return (
     <div className="card stack narrow">
-      <h1 className="title"><Icon name="pin" />Train Master</h1>
-      <div className={`signal ${tracking && !sendFailing ? 'on' : ''}`}><Icon name={sendFailing ? 'alert' : 'train'} size={54} /></div>
+      <div><h1>Share train location</h1><p className="muted lead">Passengers see this phone's position as the train's position.</p></div>
+      <div className={`signal ${sendFailing ? 'bad' : tracking ? 'on' : ''}`} role="status">
+        <Icon name={sendFailing ? 'alert' : 'train'} size={28} />
+        <div><strong>{sendFailing ? 'Location not sent' : tracking ? 'Tracking is on' : 'Tracking is off'}</strong><div className="small">{status}</div></div>
+      </div>
       <label>Assigned train
         <select value={trainId} onChange={(e) => setTrainId(e.target.value)} disabled={tracking}>
           {trains.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.number})</option>)}
         </select>
       </label>
-      <p className="muted">Only start tracking when this phone is physically on board the selected train. Keep this tab open and the screen on — the browser pauses GPS in the background.</p>
+      <p className="muted small">Start only when this phone is on board the selected train. Keep this page open and the screen on, because the browser pauses GPS in the background.</p>
       {tracking ? <button className="btn danger" onClick={stop}><Icon name="stop" />Stop tracking</button> : <button className="btn" onClick={start} disabled={!trainId}><Icon name="play" />Start tracking</button>}
       <dl className="kv">
-        <dt>Status</dt><dd>{status}</dd>
-        <dt>Last sent</dt><dd>{lastSent ? dateTime(new Date(lastSent).toISOString()) : '—'}</dd>
-        <dt>Connection</dt><dd>{sendFailing ? '⚠ failing — retrying' : tracking ? 'OK' : '—'}</dd>
+        <dt>Last sent</dt><dd>{lastSent ? dateTime(new Date(lastSent).toISOString()) : 'Nothing sent yet'}</dd>
+        <dt>Connection</dt><dd>{sendFailing ? 'Failing, retrying' : tracking ? 'OK' : 'Not started'}</dd>
       </dl>
       {error && <ErrorText>{error}</ErrorText>}
     </div>

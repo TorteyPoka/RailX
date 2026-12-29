@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../core/api';
-import { dateTime, money } from '../../core/format';
+import { clock, money } from '../../core/format';
 import type { ListingCard } from '../../core/types';
 import DelayBadge from '../tracking/DelayBadge';
-import Icon from '../../ui/Icon';
-import { Empty, ErrorText, Loading, Route } from '../../ui/feedback';
+import TicketFace from './TicketFace';
+import { Empty, ErrorText, Loading, PageHead } from '../../ui/feedback';
 
 export default function Marketplace() {
   const [items, setItems] = useState<ListingCard[] | null>(null);
@@ -34,8 +34,8 @@ export default function Marketplace() {
 
   return (
     <div className="stack">
-      <h1 className="title"><Icon name="swap" />Resale tickets</h1>
-      <label className="narrow" style={{ margin: 0 }}>Where will you board?
+      <PageHead title="Resale tickets">Tickets from other passengers, never above the price they paid.</PageHead>
+      <label className="filter">Where will you board?
         <select value={station} onChange={(e) => { setPage(1); setStation(e.target.value); }}>
           <option value="">Any station</option>
           {stations.map((s) => <option key={s}>{s}</option>)}
@@ -47,18 +47,11 @@ export default function Marketplace() {
       <div className="grid">
       {items?.map((l) => (
         <div className="card stack ticket" key={l.id}>
-          <div className="row between">
-            <Route from={l.ticket.from} to={l.ticket.to} />
-            <span className="price">{money(l.askingPrice)}</span>
-          </div>
-          <div className="tear" />
-          <div>{l.ticket.train.name} ({l.ticket.train.number}) · {l.ticket.seatClass} · Seat {l.ticket.seat}</div>
-          <div className="muted">Original {money(l.ticket.originalPrice)} · seller {l.sellerName}</div>
-          {l.boarding && <div>
-            <DelayBadge minutes={l.delayMinutes} />
-            <div className="small">Expected to leave {l.boarding.station}: {dateTime(l.boarding.expectedDeparture)}</div>
-          </div>}
-          <Link className="btn" to={`/resale/${l.id}${station ? `?station=${encodeURIComponent(station)}` : ''}`}>{l.isMine ? 'View my listing' : 'View & buy'}<Icon name="arrow" /></Link>
+          <TicketFace ticket={l.ticket} aside={<span className="price">{money(l.askingPrice)}</span>} extra={[['Seller', l.sellerName]]} />
+          {l.boarding && (
+            <div className="row wrap small"><DelayBadge minutes={l.delayMinutes} /><span className="muted">Leaves {l.boarding.station} at {clock(l.boarding.expectedDeparture)}</span></div>
+          )}
+          <Link className="btn" to={`/resale/${l.id}${station ? `?station=${encodeURIComponent(station)}` : ''}`}>{l.isMine ? 'View my listing' : 'View and buy'}</Link>
         </div>
       ))}
       </div>

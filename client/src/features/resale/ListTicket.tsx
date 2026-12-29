@@ -1,9 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../core/api';
-import { money } from '../../core/format';
+import { day, money } from '../../core/format';
 import type { MyTicket } from '../../core/types';
-import Icon from '../../ui/Icon';
 import { ErrorText, Loading, Route, toast } from '../../ui/feedback';
 
 export default function ListTicket() {
@@ -31,9 +30,8 @@ export default function ListTicket() {
   if (!ticket) return error ? <ErrorText>{error}</ErrorText> : <Loading cards={1} />;
   return (
     <form className="card stack narrow" onSubmit={submit}>
-      <h1 className="title"><Icon name="swap" />List for resale</h1>
+      <div><h1>List for resale</h1><p className="muted lead">{ticket.train.name}, {day(ticket.departureTime)}, seat {ticket.seat}</p></div>
       <Route from={ticket.from} to={ticket.to} />
-      <div>{ticket.train.name} · Seat {ticket.seat}</div>
       <label>Asking price (৳)
         <input type="number" min={1} max={ticket.originalPrice} step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />
       </label>
