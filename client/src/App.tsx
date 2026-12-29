@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import Icon, { type IconName } from './ui/Icon';
 import { Loading } from './ui/feedback';
 import { AuthProvider, useAuth } from './core/auth';
@@ -17,9 +17,8 @@ const Trains = lazy(() => import('./features/tracking/Trains'));
 
 const HOME: Record<Role, string> = { passenger: '/', driver: '/drive', admin: '/admin' };
 
-const TABS: Record<Role, [to: string, label: string, icon: IconName][]> = {
+const TABS: Record<Exclude<Role, 'driver'>, [to: string, label: string, icon: IconName][]> = {
   passenger: [['/', 'Trains', 'train'], ['/tickets', 'My tickets', 'ticket'], ['/resale', 'Resale', 'swap']],
-  driver: [['/drive', 'Location', 'pin']],
   admin: [['/admin', 'Train Masters', 'users'], ['/', 'Trains', 'train']],
 };
 
@@ -27,6 +26,17 @@ function Guard({ roles, children }: { roles: Role[]; children: JSX.Element }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   return roles.includes(user.role) ? children : <Navigate to={HOME[user.role]} replace />;
+}
+
+/** Opens and closes the map on the Train Master's page. The page itself stays open, so tracking keeps running. */
+function MapButton() {
+  const [params, setParams] = useSearchParams();
+  const open = params.has('map');
+  return (
+    <button className="btn map-button" aria-expanded={open} onClick={() => { setParams(open ? {} : { map: '1' }, { replace: open }); window.scrollTo({ top: 0 }); }}>
+      <Icon name={open ? 'close' : 'pin'} size={20} />{open ? 'Close map' : 'Location'}
+    </button>
+  );
 }
 
 function Shell() {
@@ -43,7 +53,7 @@ function Shell() {
           <Link to={home} className="brand"><Icon name="train" size={26} />RailX</Link>
           <nav>
             <div className="tabs">
-              {TABS[user.role].map(([to, label, icon]) => (
+              {user.role === 'driver' ? <MapButton /> : TABS[user.role].map(([to, label, icon]) => (
                 <NavLink key={to} to={to} end className="tab"><Icon name={icon} size={20} />{label}</NavLink>
               ))}
             </div>
