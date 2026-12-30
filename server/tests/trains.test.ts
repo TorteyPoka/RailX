@@ -1,9 +1,9 @@
-import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
-import { config } from '../src/config';
 import { Train, User } from '../src/models';
+
+vi.mock('../src/supabase', () => ({ verifyAccessToken: async () => ({ sub: 'auth-id', session_id: 's1' }) }));
 
 const app = createApp();
 const userId = '64b000000000000000000001';
@@ -14,10 +14,10 @@ const train = {
 };
 
 const get = (path: string, role: string) => {
-  vi.spyOn(User, 'findById').mockReturnValue({ lean: async () => ({ _id: userId, name: 'U', role }) } as any);
+  vi.spyOn(User, 'findOne').mockReturnValue({ lean: async () => ({ _id: userId, name: 'U', role }) } as any);
   vi.spyOn(Train, 'find').mockReturnValue({ select: () => ({ sort: () => ({ lean: async () => [train] }) }) } as any);
   vi.spyOn(Train, 'findById').mockReturnValue({ lean: async () => train } as any);
-  return request(app).get(path).set('Authorization', `Bearer ${jwt.sign({ sub: userId }, config.jwtSecret)}`);
+  return request(app).get(path).set('Authorization', 'Bearer token');
 };
 
 afterEach(() => vi.restoreAllMocks());

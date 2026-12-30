@@ -6,7 +6,11 @@ import { AuthProvider, useAuth } from './core/auth';
 import { closeSocket } from './core/socket';
 import type { Role } from './core/types';
 import Admin from './features/admin/Admin';
+import Account from './features/account/Account';
+import CompleteProfile from './features/auth/CompleteProfile';
 import Login from './features/auth/Login';
+import ResetPassword from './features/auth/ResetPassword';
+import TwoStep from './features/auth/TwoStep';
 import Marketplace from './features/resale/Marketplace';
 import MyTickets from './features/resale/MyTickets';
 import ListTicket from './features/resale/ListTicket';
@@ -18,9 +22,9 @@ const Trains = lazy(() => import('./features/tracking/Trains'));
 const HOME: Record<Role, string> = { passenger: '/', driver: '/drive', admin: '/admin' };
 
 const TABS: Record<Role, [to: string, label: string, icon: IconName][]> = {
-  passenger: [['/', 'Trains', 'train'], ['/tickets', 'My tickets', 'ticket'], ['/resale', 'Resale', 'swap']],
-  driver: [['/drive', 'Location', 'pin']],
-  admin: [['/admin', 'Train Masters', 'users'], ['/', 'Trains', 'train']],
+  passenger: [['/', 'Trains', 'train'], ['/tickets', 'My tickets', 'ticket'], ['/resale', 'Resale', 'swap'], ['/account', 'Account', 'user']],
+  driver: [['/drive', 'Location', 'pin'], ['/account', 'Account', 'user']],
+  admin: [['/admin', 'Train Masters', 'users'], ['/', 'Trains', 'train'], ['/account', 'Account', 'user']],
 };
 
 function Guard({ roles, children }: { roles: Role[]; children: JSX.Element }) {
@@ -30,10 +34,12 @@ function Guard({ roles, children }: { roles: Role[]; children: JSX.Element }) {
 }
 
 function Shell() {
-  const { user, loading, error, logout } = useAuth();
+  const { user, pending, loading, error, logout } = useAuth();
   const { pathname } = useLocation();
   if (loading) return <div className="pad"><Loading /></div>;
   if (error) return <div className="pad stack"><p className="error">{error}</p><button className="btn" onClick={() => window.location.reload()}>Try again</button></div>;
+  if (pathname === '/reset') return <ResetPassword />;
+  if (pending) return pending.step === 'profile' ? <CompleteProfile /> : <TwoStep backupEmail={pending.backupEmail} />;
   const home = user ? HOME[user.role] : '/';
   return (
     <>
@@ -62,6 +68,7 @@ function Shell() {
             <Route path="/resale/:id" element={<Guard roles={['passenger']}><TicketDetail /></Guard>} />
             <Route path="/tickets" element={<Guard roles={['passenger']}><MyTickets /></Guard>} />
             <Route path="/tickets/:id/list" element={<Guard roles={['passenger']}><ListTicket /></Guard>} />
+            <Route path="/account" element={<Guard roles={['passenger', 'driver', 'admin']}><Account /></Guard>} />
             <Route path="/drive" element={<Guard roles={['driver']}><DriverTracker /></Guard>} />
             <Route path="/admin" element={<Guard roles={['admin']}><Admin /></Guard>} />
             <Route path="*" element={<Navigate to={home} replace />} />

@@ -1,13 +1,14 @@
-import type { RequestHandler } from 'express';
-import jwt from 'jsonwebtoken';
-import { config } from '../config';
+import type { Request, RequestHandler } from 'express';
 import { HttpError } from './error';
-import { Role, User } from '../models';
+import { Role } from '../models';
+import { signedInUser } from '../modules/auth/session';
+import type { Claims } from '../supabase';
 
 declare global {
   namespace Express {
     interface Request {
       user?: { id: string; name: string; role: Role };
+      claims?: Claims;
     }
   }
 }
@@ -17,24 +18,18 @@ export const wrap =
   (req, res, next) =>
     fn(req, res, next).catch(next);
 
-export const authenticate: RequestHandler = async (req, _res, next) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) throw new HttpError(401, 'Authentication required');
-    let sub: string;
-    try {
-      sub = (jwt.verify(header.slice(7), config.jwtSecret) as jwt.JwtPayload).sub as string;
-    } catch {
-      throw new HttpError(401, 'Invalid or expired token');
-    }
-    const user = await User.findById(sub).lean();
-    if (!user) throw new HttpError(401, 'Account no longer exists');
-    req.user = { id: String(user._id), name: user.name, role: user.role as Role };
-    next();
-  } catch (e) {
-    next(e);
-  }
-};
+export function bearer(req: Request): string {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) throw new HttpError(401, 'Authentication required');
+  return header.slice(7);
+}
+
+export const authenticate: RequestHandler = wrap(async (req, _res, next) => {
+  const { user, claims } = await signedInUser(bearer(req));
+  req.user = { id: String(user._id), name: user.name, role: user.role as Role };
+  req.claims = claims;
+  next();
+});
 
 export const requireRole =
   (...roles: Role[]): RequestHandler =>

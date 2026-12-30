@@ -16,8 +16,10 @@ const num = (v: string | undefined, d: number) => (v === undefined || v === '' ?
 const isMissing = (v: string | undefined) => !v || /^<.*>$/.test(v);
 
 const env = process.env.NODE_ENV ?? 'development';
-if (env !== 'test' && isMissing(process.env.JWT_SECRET)) {
-  throw new Error('JWT_SECRET must be set in server/.env (see .env.example)');
+const REQUIRED = ['JWT_SECRET', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY'];
+const missing = REQUIRED.filter((name) => isMissing(process.env[name]));
+if (env !== 'test' && missing.length > 0) {
+  throw new Error(`Set ${missing.join(', ')} in server/.env, or under Environment on Render (see .env.example)`);
 }
 
 export const config = {
@@ -25,7 +27,11 @@ export const config = {
   port: num(process.env.PORT, 5000),
   mongoUri: process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/railx',
   jwtSecret: process.env.JWT_SECRET ?? 'test-only',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
+  supabaseUrl: (process.env.SUPABASE_URL ?? '').trim().replace(/\/+$/, ''),
+  supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '',
+  supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? '',
+  brevoApiKey: isMissing(process.env.BREVO_API_KEY) ? undefined : process.env.BREVO_API_KEY,
+  emailFrom: isMissing(process.env.EMAIL_FROM) ? undefined : process.env.EMAIL_FROM,
   seedPassword: isMissing(process.env.SEED_PASSWORD) ? undefined : process.env.SEED_PASSWORD,
   demoAccounts: process.env.DEMO_ACCOUNTS === 'true',
   clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',

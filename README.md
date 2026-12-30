@@ -1,7 +1,7 @@
 # RailX (MERN MVP)
 
 Live train tracking from the Train Master's phone, delay-aware arrival times, and ticket resale.
-**MongoDB · Express · React (Vite) · Node — TypeScript, Socket.IO, JWT, Zod.**
+**MongoDB · Express · React (Vite) · Node — TypeScript, Socket.IO, Supabase Auth, Zod.**
 
 ```
 railx/
@@ -12,7 +12,7 @@ railx/
 
 ## Run it
 
-Requires Node 18+ and a MongoDB instance.
+Requires Node 22+ and a MongoDB instance.
 
 **1. Database (placeholder → real connection)**
 `server/.env.example` contains a placeholder `MONGODB_URI`. Pick one:
@@ -40,9 +40,31 @@ npm run dev                 # http://localhost:5173 (proxies /api and /socket.io
 ## Host the demo for free (Render)
 `render.yaml` runs the API and the website as one free [Render](https://render.com) service.
 1. In MongoDB Atlas, open **Network Access** and allow `0.0.0.0/0`, because free Render services have no fixed address.
-2. Open [the Render setup page](https://render.com/deploy?repo=https://github.com/TorteyPoka/RailX) and enter `MONGODB_URI` (with `/railx` after the host) and a `SEED_PASSWORD` of at least 8 characters.
+2. Open [the Render setup page](https://render.com/deploy?repo=https://github.com/TorteyPoka/RailX) and enter `MONGODB_URI` (with `/railx` after the host), a `SEED_PASSWORD` of at least 8 characters, and the Supabase values from [below](#set-up-accounts-supabase).
 
 The first start loads the trains and demo accounts without deleting anything. The service sleeps after 15 idle minutes and takes about a minute to wake, so open it shortly before a demo.
+
+## Set up accounts (Supabase)
+Supabase handles emails, passwords, Google and authenticator codes. RailX keeps names, usernames, phone numbers, roles and tickets in MongoDB.
+1. Create a free [Supabase](https://supabase.com/dashboard/new) project for RailX alone.
+2. **Authentication > URL Configuration:** set **Site URL** to your site's address, and add it with `/**` at the end to **Redirect URLs**. For local work also add `http://localhost:5173/**`.
+3. **Authentication > Sign In / Providers > Email:** keep **Confirm email** on. The server refuses to start without it.
+4. **Authentication > Emails > SMTP Settings:** add an email sender. Supabase's own only reaches your project's team. [Brevo](https://www.brevo.com/free-smtp-server/) is free for 300 emails a day (`smtp-relay.brevo.com`, port 587).
+5. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in `server/.env`, or under **Environment** on Render.
+
+Optional, and hidden in the app until set up:
+- **Google:** in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client with the callback URL shown on Supabase's Google provider page. Paste its ID and secret there. Publish the app under **Audience**, or only listed test users can sign in.
+- **Backup email codes:** set `BREVO_API_KEY` (Brevo > SMTP & API > API keys) and `EMAIL_FROM` (a sender verified there). Brevo's free 300 emails a day cover these too.
+
+A free Supabase project can be [paused after a week of low use](https://supabase.com/docs/guides/platform/free-project-pausing), and nobody can sign in until you resume it.
+
+## How accounts work
+- **Sign up:** email and password (or Google), then the link in the email, then name, contact number, NID and date of birth. RailX makes a username, which the person can change.
+- **Sign in:** with the email or the username. The contact number is not checked.
+- **2-step sign-in** is optional and uses an authenticator app such as Google Authenticator. The server checks it for every session. A backup email can receive a code when the app is not at hand. Someone who loses both, or loses the app and forgets the password, needs you to remove `twoStep` from their user in MongoDB, and their authenticator in Supabase.
+- **Accounts from before Supabase:** their owner signs up again with the same email and keeps their tickets and role.
+
+**The NID confirmation is simulated**, because the Election Commission only confirms NIDs for organisations it has an agreement with. Really checked: 10, 13 or 17 digits, a valid date of birth, and one account per NID. The place to connect the real check is `confirmWithAuthority` in `server/src/modules/auth/nid.ts`. A number ending in `0000` is refused, to show a failed check. Only the last 4 digits and a keyed hash (made with `JWT_SECRET`) are saved.
 
 ## Who does what
 - **Train Master:** keeps the Location page open on board. That phone's position is the train's position.
@@ -83,9 +105,9 @@ Any failure triggers compensation (ticket back to `LISTED`, listing back to `ACT
 For production, wrap steps 3–4 in a MongoDB transaction.
 
 ## Known limitations (read before relying on this)
-- **Tickets are not checked with the railway**, and there is no NID verification. A seat on one run can be registered only once.
+- **Tickets are not checked with the railway**, and NID confirmation is simulated. A seat on one run can be registered only once.
 - **Payment is simulated.** No money moves.
 - **Web GPS cannot run in the background.** The Train Master must keep the page open and the screen on.
 - Station positions come from OpenStreetMap data and are missing for 33 of 231 stations. A train with no position near its route is timed from the timetable.
 - Whether resale is permitted must be confirmed with the railway authority.
-- Auth token is kept in `localStorage`; use httpOnly cookies for production.
+- The session is kept in `localStorage`; use httpOnly cookies for production.
