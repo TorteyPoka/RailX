@@ -11,6 +11,7 @@ export interface Claims {
   email?: string;
   session_id: string;
   aal?: string;
+  amr?: { method: string }[];
 }
 
 const MESSAGES: Record<string, string> = {

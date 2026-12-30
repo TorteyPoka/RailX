@@ -52,14 +52,16 @@ Supabase handles emails, passwords, Google and authenticator codes. RailX keeps 
 4. **Authentication > Emails > SMTP Settings:** add an email sender. Supabase's own only reaches your project's team. [Brevo](https://www.brevo.com/free-smtp-server/) is free for 300 emails a day (`smtp-relay.brevo.com`, port 587).
 5. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in `server/.env`, or under **Environment** on Render.
 
-Google sign-in is optional, and hidden in the app until set up. In [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client with the callback URL shown on Supabase's Google provider page. Paste its ID and secret there. Publish the app under **Audience**, or only listed test users can sign in.
+Optional, and hidden in the app until set up:
+- **Google:** in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client with the callback URL shown on Supabase's Google provider page. Paste its ID and secret there. Publish the app under **Audience**, or only listed test users can sign in.
+- **Backup email codes:** set `BREVO_API_KEY` (Brevo > SMTP & API > API keys) and `EMAIL_FROM` (a sender verified there). Brevo's free 300 emails a day cover these too.
 
 A free Supabase project can be [paused after a week of low use](https://supabase.com/docs/guides/platform/free-project-pausing), and nobody can sign in until you resume it.
 
 ## How accounts work
 - **Sign up:** email and password (or Google), then the link in the email, then name, contact number, NID and date of birth. RailX makes a username, which the person can change.
 - **Sign in:** with the email or the username. The contact number is not checked.
-- **2-step sign-in** is optional and uses an authenticator app such as Google Authenticator. The server checks it for every session. Someone who loses their app needs you to set `twoStep` to `false` on their user in MongoDB, and to remove their authenticator in Supabase.
+- **2-step sign-in** is optional and uses an authenticator app such as Google Authenticator. The server checks it for every session. A backup email can receive a code when the app is not at hand. Someone who loses both, or loses the app and forgets the password, needs you to remove `twoStep` from their user in MongoDB, and their authenticator in Supabase.
 - **Accounts from before Supabase:** their owner signs up again with the same email and keeps their tickets and role.
 
 **The NID confirmation is simulated**, because the Election Commission only confirms NIDs for organisations it has an agreement with. Really checked: 10, 13 or 17 digits, a valid date of birth, and one account per NID. The place to connect the real check is `confirmWithAuthority` in `server/src/modules/auth/nid.ts`. A number ending in `0000` is refused, to show a failed check. Only the last 4 digits and a keyed hash (made with `JWT_SECRET`) are saved.

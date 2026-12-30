@@ -30,6 +30,8 @@ export const config = {
   supabaseUrl: (process.env.SUPABASE_URL ?? '').trim().replace(/\/+$/, ''),
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '',
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? '',
+  brevoApiKey: isMissing(process.env.BREVO_API_KEY) ? undefined : process.env.BREVO_API_KEY,
+  emailFrom: isMissing(process.env.EMAIL_FROM) ? undefined : process.env.EMAIL_FROM,
   seedPassword: isMissing(process.env.SEED_PASSWORD) ? undefined : process.env.SEED_PASSWORD,
   demoAccounts: process.env.DEMO_ACCOUNTS === 'true',
   clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',

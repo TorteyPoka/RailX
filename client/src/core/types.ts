@@ -2,7 +2,7 @@ export type Role = 'passenger' | 'driver' | 'admin';
 export interface User {
   id: string; name: string; email: string; role: Role;
   username: string | null; phone: string | null; nidLast4: string | null;
-  twoStep: boolean;
+  twoStep: boolean; backupEmail: string | null;
 }
 export type LocationState = 'LIVE' | 'STALE' | 'UNAVAILABLE';
 export interface LocationInfo {

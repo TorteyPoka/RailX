@@ -15,8 +15,13 @@ const userSchema = new Schema(
     authId: { type: String, unique: true, sparse: true },
     username: { type: String, unique: true, sparse: true, lowercase: true },
     phone: String,
-    /** On when signing in also needs a code from an authenticator app. */
-    twoStep: { type: Boolean, default: false },
+    /** While `on`, signing in also needs a code from an authenticator app. `sessions` are the Supabase sessions let in with a code to `backupEmail` instead. */
+    twoStep: { on: Boolean, backupEmail: String, sessions: { type: [String], default: undefined } },
+    /** The latest code sent to a backup email. */
+    code: {
+      type: new Schema({ hash: String, purpose: String, email: String, tries: Number, sentAt: Date, expiresAt: Date }, { _id: false }),
+      select: false,
+    },
     /** The full number is never saved. */
     nid: { hash: { type: String, unique: true, sparse: true }, last4: String, method: String, verifiedAt: Date },
     role: { type: String, enum: ROLES, default: 'passenger' },

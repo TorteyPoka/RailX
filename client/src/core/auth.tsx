@@ -3,7 +3,7 @@ import { api, ApiError } from './api';
 import { check, supabase, type AuthConfig } from './supabase';
 import type { User } from './types';
 
-type Pending = { step: 'profile' | 'two-step' };
+type Pending = { step: 'profile' } | { step: 'two-step'; backupEmail: string | null };
 type Me = Pending | { step: null; user: User };
 
 interface AuthCtx {

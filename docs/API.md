@@ -5,10 +5,12 @@ All endpoints are under `/api`. Auth: `Authorization: Bearer <Supabase access to
 ## Auth
 | Method | Path | Notes |
 |---|---|---|
-| GET | /auth/config | Supabase address and publishable key, and whether Google is on |
+| GET | /auth/config | Supabase address and publishable key, and whether Google and backup email codes are on |
 | POST | /auth/login | `{identifier,password}` with a username → Supabase session. Email sign-in goes to Supabase directly. 429 after 10 failures in 15 minutes |
-| GET | /auth/me | `{step:null,user}`, or the missing step: `{step:'profile'}` or `{step:'two-step'}`, which ends once Supabase accepts an authenticator code |
+| GET | /auth/me | `{step:null,user}`, or the missing step: `{step:'profile'}` or `{step:'two-step',backupEmail}`, which ends once Supabase accepts an authenticator code, or a backup code is verified |
 | POST | /auth/profile | finishes sign-up: `{name,phone,nid,dateOfBirth,role}`; `role` is `passenger` (default) or `driver`. 409 if the NID is on another account, 422 if refused |
+| POST | /auth/backup-code | emails a code to the backup address. 403 unless the session began with a password or Google |
+| POST | /auth/backup-code/verify | `{code}` lets this session in |
 
 Everything below returns 403 `PROFILE_REQUIRED` or `TWO_STEP_REQUIRED` until those steps are done.
 
@@ -18,7 +20,10 @@ Everything below returns 403 `PROFILE_REQUIRED` or `TWO_STEP_REQUIRED` until tho
 | PUT | /account/username | `{username}`; 409 if taken |
 | PUT | /account/phone | `{phone}`, the contact number |
 | PUT | /account/two-step | turns it on. 403 unless the session has passed an authenticator code (`aal2`) |
-| DELETE | /account/two-step | turns it off |
+| DELETE | /account/two-step | turns it off, and removes the authenticator and backup email |
+| POST | /account/backup-email | `{email}`; sends a code to it. Needs 2-step on |
+| POST | /account/backup-email/verify | `{code}` saves it |
+| DELETE | /account/backup-email | removes it |
 
 ## Trains / tracking
 | Method | Path | Notes |

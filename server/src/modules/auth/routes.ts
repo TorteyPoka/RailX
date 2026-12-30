@@ -4,10 +4,11 @@ import { config } from '../../config';
 import { bearer, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { User } from '../../models';
-import { authSettings, supabase, verifyAccessToken } from '../../supabase';
+import { authSettings, Claims, supabase, verifyAccessToken } from '../../supabase';
+import { checkEmailCode, codeSchema, emailCodesOn, sendEmailCode } from './codes';
 import { confirmWithAuthority, nidFields, nidHash, matchesBirthYear, NID_METHOD } from './nid';
 import { phoneSchema } from './phone';
-import { needsSecondStep } from './session';
+import { hasFirstStep, needsSecondStep } from './session';
 import { publicUser } from './view';
 import { suggestUsername } from './username';
 
@@ -23,6 +24,7 @@ router.get('/config', wrap(async (_req, res) => {
     supabaseUrl: config.supabaseUrl,
     supabaseKey: config.supabasePublishableKey,
     google: settings.external.google,
+    backupEmail: emailCodesOn,
   });
 }));
 
@@ -50,12 +52,17 @@ router.post('/login', wrap(async (req, res) => {
   res.json({ access_token: session.access_token, refresh_token: session.refresh_token });
 }));
 
+const mask = (email: string) => email.replace(/^(.).*@/, '$1•••@');
+
 /** Who this session belongs to, or the step that is still missing. */
 router.get('/me', wrap(async (req, res) => {
   const claims = await verifyAccessToken(bearer(req));
   const user = await User.findOne({ authId: claims.sub }).lean();
   if (!user) return res.json({ step: 'profile' });
-  if (needsSecondStep(user, claims)) return res.json({ step: 'two-step' });
+  if (needsSecondStep(user, claims)) {
+    const backup = emailCodesOn && user.twoStep!.backupEmail;
+    return res.json({ step: 'two-step', backupEmail: backup ? mask(backup) : null });
+  }
   if (claims.email && claims.email !== user.email) await User.updateOne({ _id: user._id }, { email: claims.email });
   res.json({ step: null, user: publicUser({ ...user, email: claims.email ?? user.email }) });
 }));
@@ -99,6 +106,33 @@ router.post('/profile', wrap(async (req, res) => {
     }
   }
   res.status(201).json({ user: publicUser(user) });
+}));
+
+/** The account of a session that has passed the first step and wants to use its backup email for the second. */
+async function usingBackup(claims: Claims) {
+  const user = await User.findOne({ authId: claims.sub }).lean();
+  if (!user?.twoStep?.on || !user.twoStep.backupEmail) throw new HttpError(409, 'This account has no backup email');
+  if (!hasFirstStep(claims)) throw new HttpError(403, 'Log out, then sign in with your password or Google first');
+  return { id: String(user._id), email: user.twoStep.backupEmail };
+}
+
+router.post('/backup-code', wrap(async (req, res) => {
+  const { id, email } = await usingBackup(await verifyAccessToken(bearer(req)));
+  await sendEmailCode(id, 'sign-in', email);
+  res.status(204).end();
+}));
+
+router.post('/backup-code/verify', wrap(async (req, res) => {
+  const claims = await verifyAccessToken(bearer(req));
+  const { id } = await usingBackup(claims);
+  const email = await checkEmailCode(id, 'sign-in', codeSchema.parse(req.body).code);
+  // The filter refuses a code sent to an address that is no longer the backup.
+  const passed = await User.updateOne(
+    { _id: id, 'twoStep.on': true, 'twoStep.backupEmail': email },
+    { $push: { 'twoStep.sessions': { $each: [claims.session_id], $slice: -20 } } },
+  );
+  if (!passed.matchedCount) throw new HttpError(422, 'That code is wrong or has expired');
+  res.status(204).end();
 }));
 
 export default router;
