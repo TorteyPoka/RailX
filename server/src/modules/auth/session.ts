@@ -6,7 +6,7 @@ import { Claims, verifyAccessToken } from '../../supabase';
 export const needsSecondStep = (user: { twoStep?: { method?: string | null; sessions?: string[] | null } | null }, claims: Claims) =>
   Boolean(user.twoStep?.method) && !user.twoStep!.sessions?.includes(claims.session_id);
 
-/** An email link or a text message alone must not count as the first step, or one stolen phone could pass both. */
+/** An email link alone must not count as the first step, or reading someone's email would replace their password. */
 export const hasFirstStep = (claims: Claims) => Boolean(claims.amr?.some((a) => a.method === 'password' || a.method === 'oauth'));
 
 /** The account behind an access token, once its profile is complete and every sign-in step is done. */

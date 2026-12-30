@@ -34,3 +34,7 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      - key: SMS_NUMBER
+        sync: false
+      - key: TEXTBEE_WEBHOOK_SECRET
+        sync: false

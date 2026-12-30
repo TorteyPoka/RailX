@@ -6,6 +6,7 @@ import { config } from './config';
 import { errorHandler, notFound } from './middleware/error';
 import authRoutes from './modules/auth/routes';
 import accountRoutes from './modules/auth/account';
+import { smsWebhook } from './modules/auth/phone';
 import trainRoutes from './modules/trains/routes';
 import adminRoutes from './modules/admin/routes';
 import { resaleRouter, ticketsRouter } from './modules/tickets/routes';
@@ -15,6 +16,7 @@ const CLIENT_DIR = path.resolve(__dirname, '../../client/dist');
 export function createApp() {
   const app = express();
   app.use(cors({ origin: config.clientOrigin }));
+  app.use('/api/sms', smsWebhook);
   app.use(express.json({ limit: '10kb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));

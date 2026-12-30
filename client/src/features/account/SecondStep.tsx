@@ -9,7 +9,7 @@ import CodeInput from '../auth/CodeInput';
 import { enterAuthenticatorCode } from '../auth/totp';
 
 type Setup = { kind: 'totp'; factorId: string; qr: string; secret: string } | { kind: 'email'; sent: boolean };
-const LABEL = { totp: 'an authenticator app', phone: 'a text to your phone', email: 'a code to your second email' };
+const LABEL = { totp: 'enter a code from your authenticator app', phone: 'send us a text from your phone', email: 'enter a code we email you' };
 
 async function removeAuthenticators(which: 'all' | 'unfinished') {
   const { auth } = await supabase();
@@ -56,7 +56,7 @@ export default function SecondStep({ user }: { user: User }) {
       <div className="row between"><h2>2-step sign-in</h2><span className={`badge ${user.twoStep ? 'green' : 'grey'}`}>{user.twoStep ? 'On' : 'Off'}</span></div>
       {user.twoStep ? (
         <>
-          <p>After your password you also enter {LABEL[user.twoStep]}{user.twoStep === 'email' && ` (${user.twoStepEmail})`}.</p>
+          <p>After your password you also {LABEL[user.twoStep]}{user.twoStep === 'email' && ` (${user.twoStepEmail})`}.</p>
           {error && <ErrorText>{error}</ErrorText>}
           <button type="button" className="btn secondary" disabled={busy} onClick={turnOff}>Turn off</button>
         </>

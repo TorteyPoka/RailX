@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../core/api';
 import { useAuth } from '../../core/auth';
-import type { User } from '../../core/types';
+import type { PhoneCheck, User } from '../../core/types';
 import { ErrorText, PageHead, toast } from '../../ui/feedback';
 import { useTask } from '../../ui/useTask';
-import CodeInput from '../auth/CodeInput';
+import SendText from '../auth/SendText';
 import SecondStep from './SecondStep';
 
 export default function Account() {
@@ -43,25 +43,22 @@ function Username({ user }: { user: User }) {
 }
 
 function Phone({ user }: { user: User }) {
-  const { setUser } = useAuth();
   const [phone, setPhone] = useState(user.phone ?? '');
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState('');
-  const { busy, error, onSubmit } = useTask();
-  const done = (next: User) => { setUser(next); setPhone(next.phone ?? ''); setSent(false); setCode(''); toast('Phone number verified'); };
-  const submit = onSubmit(async () => {
-    const r = await api<{ user: User } | undefined>(sent ? '/account/phone/verify' : '/account/phone', { method: 'POST', body: sent ? { phone, code } : { phone } });
-    if (r) done(r.user); else setSent(true);
-  });
-  const current = user.phoneVerified && phone === user.phone;
+  const [check, setCheck] = useState<PhoneCheck | null>(null);
+  const { busy, error, run, onSubmit } = useTask();
+  const start = async () => setCheck(await api<PhoneCheck>('/account/phone', { method: 'POST', body: { phone } }));
+  const verified = user.phoneVerified && (check ? check.from === user.phone : phone === user.phone);
+  useEffect(() => {
+    if (check && verified) { setCheck(null); setPhone(user.phone ?? ''); toast('Phone number verified'); }
+  }, [check, verified, user.phone]);
   return (
-    <form className="card stack" onSubmit={submit}>
+    <form className="card stack" onSubmit={onSubmit(start)}>
       <div className="row between"><h2>Phone number</h2><span className={`badge ${user.phoneVerified ? 'green' : 'grey'}`}>{user.phoneVerified ? 'Verified' : 'Not verified'}</span></div>
       <p className="muted small">Once it is verified you can sign in with it.</p>
-      <label>Mobile number<input type="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setSent(false); }} required /></label>
-      {sent && <CodeInput value={code} onChange={setCode} />}
+      <label>Mobile number<input type="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setCheck(null); }} required /></label>
+      {check && <SendText check={check} onExpired={() => run(start)} />}
       {error && <ErrorText>{error}</ErrorText>}
-      <button className="btn" disabled={busy || current}>{busy ? 'Please wait…' : sent ? 'Verify number' : 'Text me a code'}</button>
+      {!check && <button className="btn" disabled={busy || verified}>{busy ? 'Please wait…' : 'Verify by text'}</button>}
     </form>
   );
 }

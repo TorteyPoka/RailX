@@ -101,6 +101,19 @@ const listingSchema = new Schema(
 listingSchema.index({ ticket: 1 }, { unique: true, partialFilterExpression: { status: 'ACTIVE' } });
 listingSchema.index({ status: 1, createdAt: -1 });
 
+/** A text RailX is waiting for, from one phone, for one session. */
+const phoneCheckSchema = new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  sessionId: { type: String, required: true },
+  purpose: { type: String, enum: ['verify', 'sign-in'], required: true },
+  phone: { type: String, required: true },
+  code: { type: String, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+});
+phoneCheckSchema.index({ user: 1, sessionId: 1, purpose: 1 }, { unique: true });
+phoneCheckSchema.index({ phone: 1, code: 1 });
+
+export const PhoneCheck = model('PhoneCheck', phoneCheckSchema);
 export const User = model('User', userSchema);
 export const Train = model('Train', trainSchema);
 export const Ticket = model('Ticket', ticketSchema);

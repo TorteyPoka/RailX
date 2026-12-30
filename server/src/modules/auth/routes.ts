@@ -4,10 +4,10 @@ import { config } from '../../config';
 import { bearer, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { User } from '../../models';
-import { authSettings, Claims, phoneEnabled, supabase, verifyAccessToken } from '../../supabase';
+import { authSettings, Claims, supabase, verifyAccessToken } from '../../supabase';
 import { checkEmailCode, sendEmailCode } from './codes';
 import { confirmWithAuthority, nidFields, nidHash, matchesBirthYear, NID_METHOD } from './nid';
-import { checkSignInCode, normalisePhone, phoneSchema, sendSignInCode } from './phone';
+import { normalisePhone, phoneChecksOn, phoneSchema, startPhoneCheck } from './phone';
 import { hasFirstStep, needsSecondStep } from './session';
 import { publicUser } from './view';
 import { suggestUsername } from './username';
@@ -24,7 +24,7 @@ router.get('/config', wrap(async (_req, res) => {
     supabaseUrl: config.supabaseUrl,
     supabaseKey: config.supabasePublishableKey,
     google: settings.external.google,
-    phone: phoneEnabled(settings),
+    phone: phoneChecksOn,
     secondEmail: Boolean(config.brevoApiKey && config.emailFrom),
   });
 }));
@@ -122,21 +122,22 @@ async function halfSignedIn(claims: Claims) {
 router.post('/two-step/send', wrap(async (req, res) => {
   const claims = await verifyAccessToken(bearer(req));
   const { user, id, method, email } = await halfSignedIn(claims);
-  if (method === 'phone') await sendSignInCode(claims.sub, user.phone!);
+  if (method === 'phone') return res.json(await startPhoneCheck(id, claims.session_id, 'sign-in', user.phone!));
   if (method === 'email') await sendEmailCode(id, 'sign-in', email!);
   res.status(204).end();
 }));
 
+/** Not for phones: the text the person sends finishes that step. */
 router.post('/two-step/verify', wrap(async (req, res) => {
   const claims = await verifyAccessToken(bearer(req));
-  const { user, id, method } = await halfSignedIn(claims);
+  const { id, method } = await halfSignedIn(claims);
+  if (method === 'phone') throw new HttpError(409, 'Text the code to RailX instead');
   if (method === 'totp') {
     // Supabase checks authenticator codes itself and raises the session's level.
     if (claims.aal !== 'aal2') throw new HttpError(403, 'Enter the code from your authenticator app');
   } else {
     const { code } = codeSchema.parse(req.body);
-    if (method === 'phone') await checkSignInCode(claims.sub, user.phone!, code);
-    else await checkEmailCode(id, 'sign-in', code);
+    await checkEmailCode(id, 'sign-in', code);
   }
   await passSecondStep(id, claims);
   res.status(204).end();

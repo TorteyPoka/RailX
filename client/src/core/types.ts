@@ -4,6 +4,8 @@ export interface User {
   username: string | null; phone: string | null; phoneVerified: boolean; nidLast4: string | null;
   twoStep: 'totp' | 'phone' | 'email' | null; twoStepEmail: string | null;
 }
+/** A text the person sends to RailX to show that a phone number is theirs. */
+export interface PhoneCheck { number: string; message: string; from?: string; expiresAt: string }
 export type LocationState = 'LIVE' | 'STALE' | 'UNAVAILABLE';
 export interface LocationInfo {
   state: LocationState; lat: number | null; lng: number | null; speed: number | null;

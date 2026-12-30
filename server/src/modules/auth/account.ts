@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { authenticate, bearer, wrap } from '../../middleware/auth';
+import { authenticate, wrap } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { User } from '../../models';
 import { checkEmailCode, sendEmailCode } from './codes';
-import { finishPhoneChange, phoneSchema, startPhoneChange } from './phone';
+import { phoneSchema, startPhoneCheck } from './phone';
 import { codeSchema } from './routes';
 import { usernameSchema } from './username';
 import { publicUser } from './view';
@@ -27,21 +27,11 @@ router.put('/username', wrap(async (req, res) => {
   res.json(await update(req.user!.id, { username }).catch(taken('That username is taken')));
 }));
 
-const verified = (id: string, phone: string) =>
-  update(id, { phone, phoneVerified: true }).catch(taken('This number is already used by another account'));
-
-/** Answers with the user when the number needs no code, because Supabase has confirmed it before. */
+/** Answers with the text to send. Its arrival verifies the number, so the browser then watches /auth/me. */
 router.post('/phone', wrap(async (req, res) => {
   const { phone } = z.object({ phone: phoneSchema }).parse(req.body);
   if (await User.exists({ phone, phoneVerified: true, _id: { $ne: req.user!.id } })) throw new HttpError(409, 'This number is already used by another account');
-  if (await startPhoneChange(req.claims!.sub, bearer(req), phone)) return res.json(await verified(req.user!.id, phone));
-  res.status(204).end();
-}));
-
-router.post('/phone/verify', wrap(async (req, res) => {
-  const { phone, code } = codeSchema.extend({ phone: phoneSchema }).parse(req.body);
-  await finishPhoneChange(req.claims!.sub, phone, code);
-  res.json(await verified(req.user!.id, phone));
+  res.json({ ...await startPhoneCheck(req.user!.id, req.claims!.session_id, 'verify', phone), from: phone });
 }));
 
 /** Turns 2-step sign-in on. Only the session that does so stays signed in without a code. */

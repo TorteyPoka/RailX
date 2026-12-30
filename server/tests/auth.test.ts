@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { createHmac, generateKeyPairSync } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createApp } from '../src/app';
 import { User } from '../src/models';
 import { confirmWithAuthority, matchesBirthYear, nidFields, nidHash } from '../src/modules/auth/nid';
-import { normalisePhone } from '../src/modules/auth/phone';
+import { isFromTextbee, normalisePhone } from '../src/modules/auth/phone';
 import { hasFirstStep, needsSecondStep } from '../src/modules/auth/session';
 import { suggestUsername, usernameSchema } from '../src/modules/auth/username';
 
@@ -89,5 +89,20 @@ describe('Supabase tokens', () => {
     const res = await request(app).get('/api/trains').set('Authorization', `Bearer ${token()}`);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('PROFILE_REQUIRED');
+  });
+});
+
+describe('texts from textbee', () => {
+  const secret = 'a-secret-of-twenty-chars';
+  const body = Buffer.from('{"message":"RailX verify 123456"}');
+  const now = 1_800_000_000_000;
+  const sign = (t: number, key = secret, content = body) => `t=${t},v1=${createHmac('sha256', key).update(`${t}.${content}`).digest('hex')}`;
+
+  it('accepts a fresh, correctly signed text', () => expect(isFromTextbee(sign(now / 1000), body, secret, now)).toBe(true));
+  it('refuses forged, changed, old and unsigned texts', () => {
+    expect(isFromTextbee(sign(now / 1000, 'another-secret-20-chars'), body, secret, now)).toBe(false);
+    expect(isFromTextbee(sign(now / 1000), Buffer.from('{"message":"other"}'), secret, now)).toBe(false);
+    expect(isFromTextbee(sign(now / 1000 - 301), body, secret, now)).toBe(false);
+    for (const header of [undefined, '', 't=,v1=', `t=${now / 1000}`, 't=abc,v1=zz']) expect(isFromTextbee(header, body, secret, now)).toBe(false);
   });
 });

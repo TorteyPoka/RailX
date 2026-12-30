@@ -15,24 +15,19 @@ export interface Claims {
 }
 
 const MESSAGES: Record<string, string> = {
-  otp_expired: 'That code is wrong or has expired',
-  phone_exists: 'This number is already used by another account',
-  over_sms_send_rate_limit: 'Too many codes sent. Wait a minute and try again.',
   over_request_rate_limit: 'Too many attempts. Wait a few minutes and try again.',
   email_exists: 'This email already has an account',
-  sms_send_failed: 'The code could not be sent to this number',
   invalid_credentials: 'Those sign-in details are not right',
   email_not_confirmed: 'Confirm your email first. Check your inbox for the link.',
 };
 
-/** Calls Supabase Auth, as the user when given their `token`, or as the administrator when `admin` is set. */
-export async function supabase<T>(path: string, opts: { method?: string; body?: unknown; token?: string; admin?: boolean } = {}): Promise<T> {
+/** Calls Supabase Auth, as the administrator when `admin` is set. */
+export async function supabase<T>(path: string, opts: { method?: string; body?: unknown; admin?: boolean } = {}): Promise<T> {
   const res = await fetch(`${AUTH_URL}${path}`, {
     method: opts.method ?? 'POST',
     headers: {
       'Content-Type': 'application/json',
       apikey: opts.admin ? config.supabaseSecretKey : config.supabasePublishableKey,
-      ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
     },
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     signal: AbortSignal.timeout(15_000),
@@ -74,7 +69,7 @@ export async function verifyAccessToken(token: string): Promise<Claims> {
   }
 }
 
-interface Settings { external: { google: boolean; phone: boolean }; mailer_autoconfirm: boolean; phone_autoconfirm: boolean }
+interface Settings { external: { google: boolean }; mailer_autoconfirm: boolean }
 let settings: { at: number; value: Settings } | null = null;
 
 /** What is switched on in the Supabase dashboard. */
@@ -84,6 +79,3 @@ export async function authSettings(): Promise<Settings> {
   }
   return settings.value;
 }
-
-/** Without phone confirmation Supabase would accept any number unchecked, so phone features stay off. */
-export const phoneEnabled = (s: Settings) => s.external.phone && !s.phone_autoconfirm;
