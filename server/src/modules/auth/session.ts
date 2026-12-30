@@ -2,12 +2,8 @@ import { User } from '../../models';
 import { HttpError } from '../../middleware/error';
 import { Claims, verifyAccessToken } from '../../supabase';
 
-/** True when the account uses 2-step sign-in and this session has not passed the second step. */
-export const needsSecondStep = (user: { twoStep?: { method?: string | null; sessions?: string[] | null } | null }, claims: Claims) =>
-  Boolean(user.twoStep?.method) && !user.twoStep!.sessions?.includes(claims.session_id);
-
-/** An email link alone must not count as the first step, or reading someone's email would replace their password. */
-export const hasFirstStep = (claims: Claims) => Boolean(claims.amr?.some((a) => a.method === 'password' || a.method === 'oauth'));
+/** True when the account uses 2-step sign-in and this session has not. Supabase sets `aal2` after a correct authenticator code. */
+export const needsSecondStep = (user: { twoStep?: boolean | null }, claims: Claims) => Boolean(user.twoStep) && claims.aal !== 'aal2';
 
 /** The account behind an access token, once its profile is complete and every sign-in step is done. */
 export async function signedInUser(token: string) {

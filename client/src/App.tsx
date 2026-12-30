@@ -39,7 +39,7 @@ function Shell() {
   if (loading) return <div className="pad"><Loading /></div>;
   if (error) return <div className="pad stack"><p className="error">{error}</p><button className="btn" onClick={() => window.location.reload()}>Try again</button></div>;
   if (pathname === '/reset') return <ResetPassword />;
-  if (pending) return pending.step === 'profile' ? <CompleteProfile /> : <TwoStep {...pending} />;
+  if (pending) return pending.step === 'profile' ? <CompleteProfile /> : <TwoStep />;
   const home = user ? HOME[user.role] : '/';
   return (
     <>

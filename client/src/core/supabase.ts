@@ -1,7 +1,7 @@
 import { AuthClient } from '@supabase/auth-js';
 import { apiBase } from './base';
 
-export interface AuthConfig { supabaseUrl: string; supabaseKey: string; google: boolean; phone: boolean; secondEmail: boolean }
+export interface AuthConfig { supabaseUrl: string; supabaseKey: string; google: boolean; }
 
 /** Set when an email link failed, for example because it expired. Read before the client below clears the address. */
 export const linkError = new URLSearchParams(window.location.hash.slice(1)).get('error_description');

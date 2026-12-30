@@ -43,7 +43,7 @@ export default function Login() {
   });
 
   const intro = {
-    login: 'Use your email, username or verified phone number.',
+    login: 'Use your email or username.',
     register: 'We will email you a link to confirm it is yours.',
     forgot: 'Enter the email you signed up with.',
     sent: resetting
@@ -66,7 +66,7 @@ export default function Login() {
             <><button type="button" className="btn secondary" disabled={busy} onClick={google}>Continue with Google</button><div className="or">or</div></>
           )}
           {mode === 'login'
-            ? <label>Email, username or phone<input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoCapitalize="none" required /></label>
+            ? <label>Email or username<input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" autoCapitalize="none" required /></label>
             : <label>Email<input type="email" value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="email" required /></label>}
           {mode !== 'forgot' && (
             <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} maxLength={72} /></label>

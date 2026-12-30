@@ -1,4 +1,4 @@
-import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { createApp } from '../src/app';
 import { User } from '../src/models';
 import { confirmWithAuthority, matchesBirthYear, nidFields, nidHash } from '../src/modules/auth/nid';
-import { isFromTextbee, normalisePhone } from '../src/modules/auth/phone';
-import { hasFirstStep, needsSecondStep } from '../src/modules/auth/session';
+import { normalisePhone } from '../src/modules/auth/phone';
+import { needsSecondStep } from '../src/modules/auth/session';
 import { suggestUsername, usernameSchema } from '../src/modules/auth/username';
 
 const nidSchema = z.object(nidFields).superRefine(matchesBirthYear);
@@ -49,17 +49,11 @@ describe('usernames and phone numbers', () => {
 });
 
 describe('2-step sign-in', () => {
-  const claims = (session_id: string, method = 'password') => ({ sub: 'a', session_id, amr: [{ method }] });
-  it('is needed until this very session has passed it', () => {
-    expect(needsSecondStep({}, claims('s1'))).toBe(false);
-    expect(needsSecondStep({ twoStep: { method: 'email', sessions: ['s1'] } }, claims('s1'))).toBe(false);
-    expect(needsSecondStep({ twoStep: { method: 'email', sessions: ['s1'] } }, claims('s2'))).toBe(true);
-    expect(needsSecondStep({ twoStep: { method: 'totp' } }, claims('s1'))).toBe(true);
-  });
-  it('does not take an email link or text message as the first step', () => {
-    expect(hasFirstStep(claims('s1'))).toBe(true);
-    expect(hasFirstStep(claims('s1', 'oauth'))).toBe(true);
-    expect(hasFirstStep(claims('s1', 'otp'))).toBe(false);
+  const claims = (aal?: string) => ({ sub: 'a', session_id: 's1', aal });
+  it('is needed until this session has an authenticator code', () => {
+    expect(needsSecondStep({}, claims('aal1'))).toBe(false);
+    expect(needsSecondStep({ twoStep: true }, claims('aal2'))).toBe(false);
+    for (const aal of ['aal1', undefined]) expect(needsSecondStep({ twoStep: true }, claims(aal))).toBe(true);
   });
 });
 
@@ -89,20 +83,5 @@ describe('Supabase tokens', () => {
     const res = await request(app).get('/api/trains').set('Authorization', `Bearer ${token()}`);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('PROFILE_REQUIRED');
-  });
-});
-
-describe('texts from textbee', () => {
-  const secret = 'a-secret-of-twenty-chars';
-  const body = Buffer.from('{"message":"RailX verify 123456"}');
-  const now = 1_800_000_000_000;
-  const sign = (t: number, key = secret, content = body) => `t=${t},v1=${createHmac('sha256', key).update(`${t}.${content}`).digest('hex')}`;
-
-  it('accepts a fresh, correctly signed text', () => expect(isFromTextbee(sign(now / 1000), body, secret, now)).toBe(true));
-  it('refuses forged, changed, old and unsigned texts', () => {
-    expect(isFromTextbee(sign(now / 1000, 'another-secret-20-chars'), body, secret, now)).toBe(false);
-    expect(isFromTextbee(sign(now / 1000), Buffer.from('{"message":"other"}'), secret, now)).toBe(false);
-    expect(isFromTextbee(sign(now / 1000 - 301), body, secret, now)).toBe(false);
-    for (const header of [undefined, '', 't=,v1=', `t=${now / 1000}`, 't=abc,v1=zz']) expect(isFromTextbee(header, body, secret, now)).toBe(false);
   });
 });

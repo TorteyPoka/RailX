@@ -15,23 +15,14 @@ const userSchema = new Schema(
     authId: { type: String, unique: true, sparse: true },
     username: { type: String, unique: true, sparse: true, lowercase: true },
     phone: String,
-    phoneVerified: { type: Boolean, default: false },
-    /** `sessions` holds the Supabase sessions that have passed the second step. */
-    twoStep: { method: { type: String, enum: ['totp', 'phone', 'email'] }, email: String, sessions: { type: [String], default: undefined } },
-    /** The latest code sent to a second email. */
-    code: {
-      type: new Schema({ hash: String, purpose: String, email: String, tries: Number, sentAt: Date, expiresAt: Date }, { _id: false }),
-      select: false,
-    },
+    /** On when signing in also needs a code from an authenticator app. */
+    twoStep: { type: Boolean, default: false },
     /** The full number is never saved. */
     nid: { hash: { type: String, unique: true, sparse: true }, last4: String, method: String, verifiedAt: Date },
     role: { type: String, enum: ROLES, default: 'passenger' },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
-
-// Anyone may type a number, but only one account can prove it is theirs and sign in with it.
-userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phoneVerified: true } });
 
 const stationSchema = new Schema(
   { name: { type: String, required: true }, lat: Number, lng: Number },
@@ -101,19 +92,6 @@ const listingSchema = new Schema(
 listingSchema.index({ ticket: 1 }, { unique: true, partialFilterExpression: { status: 'ACTIVE' } });
 listingSchema.index({ status: 1, createdAt: -1 });
 
-/** A text RailX is waiting for, from one phone, for one session. */
-const phoneCheckSchema = new Schema({
-  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  sessionId: { type: String, required: true },
-  purpose: { type: String, enum: ['verify', 'sign-in'], required: true },
-  phone: { type: String, required: true },
-  code: { type: String, required: true },
-  expiresAt: { type: Date, required: true, expires: 0 },
-});
-phoneCheckSchema.index({ user: 1, sessionId: 1, purpose: 1 }, { unique: true });
-phoneCheckSchema.index({ phone: 1, code: 1 });
-
-export const PhoneCheck = model('PhoneCheck', phoneCheckSchema);
 export const User = model('User', userSchema);
 export const Train = model('Train', trainSchema);
 export const Ticket = model('Ticket', ticketSchema);

@@ -52,22 +52,14 @@ Supabase handles emails, passwords, Google and authenticator codes. RailX keeps 
 4. **Authentication > Emails > SMTP Settings:** add an email sender. Supabase's own only reaches your project's team. [Brevo](https://www.brevo.com/free-smtp-server/) is free for 300 emails a day (`smtp-relay.brevo.com`, port 587).
 5. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in `server/.env`, or under **Environment** on Render.
 
-Optional, and hidden in the app until set up:
-- **Google:** in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client with the callback URL shown on Supabase's Google provider page. Paste its ID and secret there. Publish the app under **Audience**, or only listed test users can sign in.
-- **Phone checks:** the person texts a code that RailX shows to an Android phone of yours, and [textbee](https://textbee.dev) passes the text on. Leave Supabase's own **Phone** provider off.
-  1. Install the textbee app on the phone, sign in, and turn on **Receive SMS**. Keep the phone charged and online.
-  2. In the textbee dashboard, create a webhook for received messages with the URL `https://<your site>/api/sms/textbee` and a signing secret of at least 20 random characters.
-  3. Set `SMS_NUMBER` (the phone's number) and `TEXTBEE_WEBHOOK_SECRET` (the same secret).
-
-  textbee's free plan covers 50 texts a day and 300 a month, and every text the phone receives passes through textbee, so a spare SIM is best. Use a phone on Android 16 or older: [Android 17](https://developer.android.com/about/versions/17/behavior-changes-17) can hold back texts with codes for three hours, once textbee's app targets it.
-- **Codes to a second email:** set `BREVO_API_KEY` and `EMAIL_FROM`. These go through Brevo's web API, because free Render services cannot use SMTP.
+Google sign-in is optional, and hidden in the app until set up. In [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client with the callback URL shown on Supabase's Google provider page. Paste its ID and secret there. Publish the app under **Audience**, or only listed test users can sign in.
 
 A free Supabase project can be [paused after a week of low use](https://supabase.com/docs/guides/platform/free-project-pausing), and nobody can sign in until you resume it.
 
 ## How accounts work
 - **Sign up:** email and password (or Google), then the link in the email, then name, contact number, NID and date of birth. RailX makes a username, which the person can change.
-- **Sign in:** with the email, the username, or the phone number once it is verified.
-- **2-step sign-in** is optional: an authenticator app, a text sent from the verified phone, or a code to a second email. The server checks it for every session. A text's sender can be faked, so the authenticator app is the strongest of the three. Someone who loses their second step needs you to remove `twoStep` from their user in MongoDB, and any authenticator in Supabase.
+- **Sign in:** with the email or the username. The contact number is not checked.
+- **2-step sign-in** is optional and uses an authenticator app such as Google Authenticator. The server checks it for every session. Someone who loses their app needs you to set `twoStep` to `false` on their user in MongoDB, and to remove their authenticator in Supabase.
 - **Accounts from before Supabase:** their owner signs up again with the same email and keeps their tickets and role.
 
 **The NID confirmation is simulated**, because the Election Commission only confirms NIDs for organisations it has an agreement with. Really checked: 10, 13 or 17 digits, a valid date of birth, and one account per NID. The place to connect the real check is `confirmWithAuthority` in `server/src/modules/auth/nid.ts`. A number ending in `0000` is refused, to show a failed check. Only the last 4 digits and a keyed hash (made with `JWT_SECRET`) are saved.
